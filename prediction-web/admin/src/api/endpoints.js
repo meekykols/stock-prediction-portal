@@ -153,3 +153,12 @@ export const newsApi = {
   run: () => api.post('/news/run').then((r) => r.data),
   retry: () => api.post('/news/retry').then((r) => r.data),
 };
+
+export const alertsApi = {
+  status: () => unwrap(api.get('/alerts')),
+  save: (body) => api.put('/alerts', body).then((r) => r.data),
+  linkCode: () => unwrap(api.post('/alerts/link-code')),
+  unlink: () => api.delete('/alerts/chat').then((r) => r.data),
+  test: () => api.post('/alerts/test').then((r) => r.data),
+  pending: () => unwrap(api.get('/approvals/pending')),
+};

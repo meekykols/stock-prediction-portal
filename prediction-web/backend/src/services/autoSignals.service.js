@@ -8,6 +8,7 @@ import { notifySignalSafely, styleOf } from './cryptoSignals.service.js';
 import { RESEARCH_COINS } from '../constants/crypto.js';
 import { tradedCoins } from './instruments.service.js';
 import { newsCheck } from './news.service.js';
+import { cryptoSignalWaiting } from './staffAlerts.service.js';
 
 /**
  * Automatic signal generator. Runs the research strategies on live Binance candles, with exactly
@@ -307,7 +308,7 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
           });
           run.created += 1;
           if (visibility === 'staff') paper += 1;
-          if (review) awaiting += 1;
+          if (review) { awaiting += 1; cryptoSignalWaiting(signal).catch(() => {}); }
           else notifySignalSafely(signal, [{ type: 'posted' }]);
         } catch (err) {
           run.failed += 1;

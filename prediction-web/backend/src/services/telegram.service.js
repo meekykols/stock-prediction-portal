@@ -67,9 +67,17 @@ export async function unlink(userId) {
 
 async function handleUpdate(update) {
   const msg = update.message;
-  if (!msg?.text || msg.chat?.type !== 'private') return;
+  if (!msg?.text) return;
   const chatId = String(msg.chat.id);
-  const [command, arg] = msg.text.trim().split(/\s+/, 2);
+  const [rawCommand, arg] = msg.text.trim().split(/\s+/, 2);
+  const command = rawCommand.split('@')[0]; // "/cmd@BotName" in groups
+  // Staff alerts can go to a group or a private chat: /staffalerts <code> from Admin → Alerts.
+  if (command === '/staffalerts') {
+    const { linkStaffChat } = await import('./staffAlerts.service.js');
+    await sendMessage(chatId, await linkStaffChat(msg.chat, arg));
+    return;
+  }
+  if (msg.chat?.type !== 'private') return;
 
   if (command === '/start' && arg) {
     const link = await TelegramLink.findOneAndDelete({ code: arg, expiresAt: { $gt: new Date() } });

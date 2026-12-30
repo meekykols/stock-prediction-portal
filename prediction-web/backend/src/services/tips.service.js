@@ -8,6 +8,7 @@ import { marketOutcome } from '../utils/sportsMarkets.js';
 import { settleCodes } from './codes.service.js';
 import { settleSlips } from './contest.service.js';
 import { decided, initialApproval, publishedFilter } from '../utils/approval.js';
+import { tipPickChanged, tipsWaiting } from './staffAlerts.service.js';
 
 const DAY = 86400e3;
 const GIVE_UP_AFTER_MS = 72 * 3600e3; // no final result after this → void
@@ -163,6 +164,9 @@ async function saveTip(sport, { event, prediction, model }, fallbackModel, confi
     },
     { upsert: true },
   );
+  if (approval?.state === 'pending' && existing) {
+    tipPickChanged({ id: `${sport}:${event.id}`, home: event.home, away: event.away, kickoff: event.kickoff, prediction }, before.outcome).catch(() => {});
+  }
   return existing ? 'updated' : 'created';
 }
 
@@ -205,6 +209,7 @@ export function generateTips(opts = {}) {
         }
       }
     }
+    if (run.created) tipsWaiting('generated').catch(() => {});
     return { note: `${run.created} new, ${updated} refreshed` };
   });
 }

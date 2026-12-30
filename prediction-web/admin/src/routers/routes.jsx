@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import {
-  BarChart3, Bitcoin, CandlestickChart, Newspaper, CreditCard, FileClock, Flame, Inbox, LayoutDashboard, Medal, MessagesSquare, Package, Radio, Settings2, ShieldCheck, Sparkles, Ticket, Users,
+  BarChart3, Bell, Bitcoin, CandlestickChart, Newspaper, CreditCard, FileClock, Flame, Inbox, LayoutDashboard, Medal, MessagesSquare, Package, Radio, Settings2, ShieldCheck, Sparkles, Ticket, Users,
 } from 'lucide-react';
 import { P } from './permissions';
 
@@ -23,6 +23,7 @@ const ContestPage = lazy(() => import('../pages/Contest'));
 const CryptoPage = lazy(() => import('../pages/CryptoSignals'));
 const InstrumentsPage = lazy(() => import('../pages/Instruments'));
 const NewsPage = lazy(() => import('../pages/News'));
+const AlertsPage = lazy(() => import('../pages/Alerts'));
 
 /**
  * One list drives the router, the sidebar and the permission checks.
@@ -37,15 +38,16 @@ export const ROUTES = [
   { path: '/payments', label: 'Payments', icon: CreditCard, permission: P.SUBSCRIPTIONS_VIEW, element: <Payments />, section: 'Billing' },
   { path: '/plans', label: 'Plans', icon: Package, permission: P.PLANS_MANAGE, element: <Plans />, section: 'Billing' },
   { path: '/predictions', label: 'Predictions', icon: Sparkles, permission: P.PREDICTIONS_MANAGE, element: <Predictions />, section: 'Activity' },
-  { path: '/tips', label: 'Sports tips', icon: Flame, permission: P.TIPS_MANAGE, element: <TipsPage />, section: 'Activity' },
+  { path: '/tips', label: 'Sports tips', icon: Flame, permission: P.TIPS_MANAGE, element: <TipsPage />, section: 'Activity', badge: 'tips' },
   { path: '/codes', label: 'Booking codes', icon: Ticket, permission: P.CODES_MANAGE, element: <CodesPage />, section: 'Activity' },
   { path: '/contest', label: 'Picks contest', icon: Medal, permission: P.CONTEST_MANAGE, element: <ContestPage />, section: 'Activity' },
-  { path: '/crypto', label: 'Crypto signals', icon: Bitcoin, permission: P.CRYPTO_SIGNALS, element: <CryptoPage />, section: 'Activity' },
+  { path: '/crypto', label: 'Crypto signals', icon: Bitcoin, permission: P.CRYPTO_SIGNALS, element: <CryptoPage />, section: 'Activity', badge: 'crypto' },
   { path: '/instruments', label: 'Instruments', icon: CandlestickChart, permission: P.INSTRUMENTS_MANAGE, element: <InstrumentsPage />, section: 'Activity' },
   { path: '/news', label: 'News', icon: Newspaper, permission: P.NEWS_MANAGE, element: <NewsPage />, section: 'Activity' },
-  { path: '/signals', label: 'Signals', icon: Radio, permission: P.PREDICTIONS_MANAGE, element: <SignalsPage />, section: 'Activity' },
+  { path: '/signals', label: 'Signals', icon: Radio, permission: P.PREDICTIONS_MANAGE, element: <SignalsPage />, section: 'Activity', badge: 'signals' },
   { path: '/messages', label: 'Messages', icon: Inbox, permission: P.MESSAGES_VIEW, element: <Messages />, section: 'Activity' },
   { path: '/staff', label: 'Staff', icon: ShieldCheck, permission: 'superadmin', element: <Staff />, section: 'System' },
+  { path: '/alerts', label: 'Alerts', icon: Bell, permission: P.SETTINGS_MANAGE, element: <AlertsPage />, section: 'System' },
   { path: '/settings', label: 'Site settings', icon: Settings2, permission: P.SETTINGS_MANAGE, element: <SiteSettings />, section: 'System' },
   { path: '/account', label: 'My account', icon: FileClock, element: <Account /> },
 ];

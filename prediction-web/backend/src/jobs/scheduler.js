@@ -7,6 +7,7 @@ import { endExpiredPromos } from '../services/contest.service.js';
 import { trackSignals } from '../services/cryptoSignals.service.js';
 import { runAutoSignals } from '../services/autoSignals.service.js';
 import { collectNews } from '../services/news.service.js';
+import { alertError, approvalReminders } from '../services/staffAlerts.service.js';
 import { collectMarketData } from '../services/marketData.service.js';
 import { startPolling, stopPolling } from '../services/telegram.service.js';
 import { leadership, oncePerTick } from '../utils/lock.js';
@@ -23,6 +24,8 @@ function safely(name, fn) {
       await oncePerTick(name, fn);
     } catch (err) {
       console.error(`[scheduler] ${name} failed:`, err.message);
+      // "Already running" (a slow run overlapping the next tick) is normal, not an error.
+      if (err.statusCode !== 409) alertError(`Scheduled job crashed: ${name}`, err, { key: `sched:${name}`, cooldownMinutes: 60 }).catch(() => {});
     }
   };
 }
@@ -59,6 +62,9 @@ export function startScheduler() {
     cron.schedule('20 * * * *', safely('tips-settle', () => settleTips()), utc),
     // Every minute: follow open crypto signals through the latest 1-minute candles.
     cron.schedule('* * * * *', safely('crypto-track', () => trackSignals()), utc),
+    // Every 15 minutes: remind staff about tips starting soon and crypto signals about to expire
+    // that still need approval.
+    cron.schedule('*/15 * * * *', safely('approval-reminders', () => approvalReminders()), utc),
     // Every 10 minutes (:00, :10…): read news and classify what concerns our instruments. Runs
     // before the strategies at :02 / :32, so their news check is fresh.
     cron.schedule('*/10 * * * *', safely('news', () => collectNews()), utc),
