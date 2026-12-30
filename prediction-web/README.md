@@ -308,6 +308,20 @@ Futures signals for **Binance and Bybit USDT perpetuals** (`/app/crypto-signals`
 Next phases: a backtester and strategy research (automatic swing and day signals), paid on-chain and liquidation
 data (CoinGlass, CryptoQuant), paper trading, then launch of the strategies that pass.
 
+## Scaling with Redis (optional)
+
+Without Redis everything runs in-process, which is right for a single server. Set `REDIS_URL` to share
+state when you run more than one process.
+
+| Where | Setting | What it shares |
+| --- | --- | --- |
+| ML service | `django-backend/.env` `REDIS_URL` (e.g. `redis://host:6379/1`) | One cache for all gunicorn workers: API-Sports responses and fitted league models are fetched once, which protects the daily quota |
+| API | `backend/.env` `REDIS_URL` (e.g. `redis://host:6379/0`) | Exchange-data cache, rate-limit counters, the Socket.IO adapter (events reach sockets on every instance), once-per-tick locks for scheduled jobs, one elected Telegram poller, and a BullMQ queue that sends Telegram alerts with retries at ~25/second |
+
+With `REDIS_URL` set on the API, `RUN_SCHEDULER` can stay `true` on every instance. Keep MongoDB as
+the source of truth: Redis holds only shared, short-lived data, and per-customer access rules are
+applied on every request. Admin → Dashboard health shows Redis as `ok`, `off` (not configured) or `down`.
+
 ## Roadmap
 
 All six planned phases are done, plus daily tips, booking codes and the picks contest. Next: better models

@@ -1,17 +1,17 @@
 import axios from 'axios';
 import { ApiError } from '../../utils/ApiError.js';
+import { getCached } from '../../utils/cache.js';
 
 const client = axios.create({ timeout: 15_000 });
-const cache = new Map(); // key -> { at, ttl, value }
 
-/** GET with a small in-memory cache. Exchange outages become a 503 the caller can show. */
-export async function getJson(url, params, ttlMs = 0) {
-  const key = `${url}?${new URLSearchParams(params)}`;
-  const hit = cache.get(key);
-  if (ttlMs && hit && Date.now() - hit.at < ttlMs) return hit.value;
+/** GET with a shared cache (Redis when configured). Exchange outages become a 503 the caller can show. */
+export function getJson(url, params, ttlMs = 0) {
+  return getCached(`xc:${url}?${new URLSearchParams(params)}`, ttlMs, () => fetchJson(url, params));
+}
+
+async function fetchJson(url, params) {
   try {
     const { data } = await client.get(url, { params });
-    if (ttlMs) cache.set(key, { at: Date.now(), value: data });
     return data;
   } catch (err) {
     const status = err.response?.status;

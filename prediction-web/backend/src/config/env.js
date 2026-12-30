@@ -46,6 +46,21 @@ export const env = {
     binance: (process.env.BINANCE_FUTURES_URL || 'https://fapi.binance.com').replace(/\/$/, ''),
     bybit: (process.env.BYBIT_URL || 'https://api.bybit.com').replace(/\/$/, ''),
   },
+  // Optional. When set, caches, rate limits, Socket.IO, job locks and the Telegram queue are
+  // shared through Redis, so several API instances can run side by side.
+  redisUrl: process.env.REDIS_URL || '',
+  // Paid market data (optional). Switched on/off per source in Admin → Crypto signals.
+  dataSources: {
+    cryptoquantKey: process.env.CRYPTOQUANT_API_KEY || '',
+    coinglassKey: process.env.COINGLASS_API_KEY || '',
+  },
+  // News classifier (Admin → News). Gemini is the default (free tier); Claude can be switched on
+  // in the console. The Anthropic SDK reads ANTHROPIC_API_KEY itself.
+  news: {
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    geminiBaseUrl: (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, ''),
+    claudeConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
+  },
   telegram: {
     botToken: process.env.TELEGRAM_BOT_TOKEN || '',
     apiBase: (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/$/, ''),

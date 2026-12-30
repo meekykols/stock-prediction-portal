@@ -4,6 +4,8 @@ import { connectDB, disconnectDB } from './src/config/db.js';
 import { createApp } from './src/app.js';
 import { initSocket } from './src/socket/index.js';
 import { startScheduler } from './src/jobs/scheduler.js';
+import { closeRedis } from './src/config/redis.js';
+import { startTelegramWorker, stopTelegramQueue } from './src/services/telegramQueue.js';
 
 async function main() {
   await connectDB();
@@ -11,6 +13,7 @@ async function main() {
   const server = http.createServer(createApp());
   const io = initSocket(server);
   const stopScheduler = startScheduler();
+  startTelegramWorker(); // every instance helps send queued Telegram alerts (Redis only)
 
   server.listen(env.port, () => {
     console.log(`[server] listening on http://localhost:${env.port} (${env.nodeEnv})`);
@@ -21,6 +24,8 @@ async function main() {
     stopScheduler();
     io.close();
     server.close(async () => {
+      await stopTelegramQueue();
+      await closeRedis();
       await disconnectDB();
       process.exit(0);
     });

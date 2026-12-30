@@ -1,4 +1,6 @@
 import { Server } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
+import { newRedisConnection, redisEnabled } from '../config/redis.js';
 import { env } from '../config/env.js';
 import { Conversation, User } from '../models/index.js';
 import { AUDIENCE, verifyAccessToken } from '../utils/tokens.js';
@@ -20,6 +22,8 @@ export const ROOMS = {
  */
 export function initSocket(httpServer) {
   io = new Server(httpServer, { cors: { origin: env.clientUrls, credentials: true } });
+  // With Redis, events emitted on any instance reach sockets connected to every instance.
+  if (redisEnabled) io.adapter(createAdapter(newRedisConnection('socket-pub'), newRedisConnection('socket-sub')));
 
   io.use(async (socket, next) => {
     try {
