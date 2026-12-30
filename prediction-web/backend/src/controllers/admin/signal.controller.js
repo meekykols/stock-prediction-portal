@@ -10,6 +10,7 @@ export const config = asyncHandler(async (_req, res) => {
 export const updateConfig = asyncHandler(async (req, res) => {
   const doc = await SignalConfig.getSingleton();
   if (req.body.enabled !== undefined) doc.enabled = req.body.enabled;
+  if (req.body.approval?.required !== undefined) doc.set('approval.required', req.body.approval.required);
   const m = req.body.markets;
   if (m?.enabled !== undefined) doc.markets.enabled = m.enabled;
   if (m?.horizon !== undefined) doc.markets.horizon = m.horizon;
@@ -49,4 +50,9 @@ export const list = asyncHandler(async (req, res) => {
   const date = req.query.date || dates[0];
   const items = date ? await Signal.find({ runDate: date }).sort({ type: 1, strength: -1 }) : [];
   res.json({ success: true, data: { date: date ?? null, dates: dates.slice(0, 30), items } });
+});
+
+export const review = asyncHandler(async (req, res) => {
+  const r = await signals.reviewSignals(req.body, req.user);
+  res.json({ success: true, message: `${r.updated} signal(s) ${req.body.action === 'approve' ? 'approved' : 'rejected'}`, data: r });
 });

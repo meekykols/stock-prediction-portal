@@ -4,6 +4,8 @@ const signalConfigSchema = new mongoose.Schema(
   {
     key: { type: String, default: 'main', unique: true, immutable: true },
     enabled: { type: Boolean, default: true },
+    // Staff approve each day's signals before premium customers see them. Off: publish automatically.
+    approval: { required: { type: Boolean, default: true } },
     markets: {
       enabled: { type: Boolean, default: true },
       // What staff type; resolved to Yahoo symbols at run time (e.g. "EUR/USD", "gold", "BTC").

@@ -5,7 +5,7 @@ import { isRunning } from '../../utils/jobRunner.js';
 import { SPORTS } from '../../constants/sports.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 
-const JOBS = { 'sports-tips': tips.generateTips, 'tips-settle': tips.settleTips };
+const JOBS = { 'sports-tips': tips.generateTips, 'tips-settle': tips.settleTips, 'tips-refresh': tips.refreshTips, 'tips-closing': tips.captureClosingOdds };
 
 export const list = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await tips.adminListTips(req.query) });
@@ -23,8 +23,9 @@ export const config = asyncHandler(async (_req, res) => {
 
 export const updateConfig = asyncHandler(async (req, res) => {
   const doc = await TipsConfig.getSingleton();
-  const { enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds } = req.body;
+  const { enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds, approval } = req.body;
   if (odds) doc.set('odds', { ...doc.odds.toObject(), ...odds });
+  if (approval?.required !== undefined) doc.set('approval.required', approval.required);
   if (enabled !== undefined) doc.enabled = enabled;
   if (previewCount !== undefined) doc.previewCount = previewCount;
   if (featuredConfidence) doc.featuredConfidence = featuredConfidence;
@@ -62,4 +63,9 @@ export const runs = asyncHandler(async (_req, res) => {
 export const override = asyncHandler(async (req, res) => {
   const tip = await tips.overrideResult(req.params.id, req.body, req.user);
   res.json({ success: true, message: 'Result updated', data: tip });
+});
+
+export const review = asyncHandler(async (req, res) => {
+  const r = await tips.reviewTips(req.body, req.user);
+  res.json({ success: true, message: `${r.updated} tip(s) ${req.body.action === 'approve' ? 'approved' : 'rejected'}`, data: r });
 });

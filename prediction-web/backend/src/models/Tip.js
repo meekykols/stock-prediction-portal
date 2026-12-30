@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { SPORTS } from '../constants/sports.js';
+import { approvalSchema } from '../utils/approval.js';
 
 const { Mixed } = mongoose.Schema.Types;
 const side = { _id: false, id: Number, name: String, logo: String };
@@ -33,8 +34,15 @@ const tipSchema = new mongoose.Schema(
       market: Mixed, // bookmakers' consensus: odds, margin-free chances, margin
       value: Mixed, // outcome the model rates clearly above the bookmakers
     },
+    approval: { type: approvalSchema, default: undefined }, // see utils/approval.js
     featured: { type: Boolean, default: false }, // "Top tip"
     generatedAt: Date,
+    refreshedAt: Date, // set by the pre-kick-off refresh; later scheduled runs leave the tip alone
+    earlierPick: Mixed, // the pick before that refresh, when the refresh changed it
+    // Bookmakers' consensus just before the start: { at, odds, probabilities, bookmakers, margin, clv }
+    // or { at, missing: true }. clv.pick / clv.value: expected profit per unit at the published price
+    // if the closing price is the fair one; above 0 means the tip beat the closing line.
+    closing: Mixed,
     status: { _id: false, short: String, long: String, state: String },
     result: {
       _id: false,
@@ -57,5 +65,6 @@ const tipSchema = new mongoose.Schema(
 tipSchema.index({ sport: 1, eventId: 1 }, { unique: true });
 tipSchema.index({ date: 1, sport: 1, kickoff: 1 });
 tipSchema.index({ 'result.state': 1, kickoff: 1 });
+tipSchema.index({ 'approval.state': 1, kickoff: 1 });
 
 export const Tip = mongoose.model('Tip', tipSchema);

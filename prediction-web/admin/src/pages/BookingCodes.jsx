@@ -26,7 +26,8 @@ function marketsFor(sport) {
 
 function fromTip(t) {
   const football = t.sport === 'football';
-  const total = t.prediction?.markets?.find((m) => m.key === 'total');
+  const totals = (t.prediction?.markets || []).filter((m) => m.key === 'total');
+  const total = totals.find((m) => m.main) || totals[0];
   return {
     tipId: t.id, sport: t.sport, label: `${t.home.name} v ${t.away.name}`, league: t.league?.name, kickoff: t.kickoff,
     market: football ? '1x2' : 'winner', outcome: t.prediction?.pick?.outcome ?? 'home', line: total?.line ?? 2.5,

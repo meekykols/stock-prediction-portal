@@ -7,6 +7,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { marketOutcome } from '../utils/sportsMarkets.js';
 import { settleCodes } from './codes.service.js';
 import { settleSlips } from './contest.service.js';
+import { decided, initialApproval, publishedFilter } from '../utils/approval.js';
 
 const DAY = 86400e3;
 const GIVE_UP_AFTER_MS = 72 * 3600e3; // no final result after this → void
@@ -117,10 +118,29 @@ export function settleTips(opts = {}) {
 
 // ---------------------------------------------------------------- generation
 
-async function saveTip(sport, { event, prediction, model }, fallbackModel, config) {
-  const existing = await Tip.findOne({ sport, eventId: event.id }).select('kickoff result.state');
+async function saveTip(sport, { event, prediction, model }, fallbackModel, config, { refresh = false } = {}) {
+  const existing = await Tip.findOne({ sport, eventId: event.id }).select('kickoff result.state refreshedAt prediction.pick generatedAt approval');
   // Tips are frozen once the event has started (or been settled), so the record can't be edited after the fact.
   if (existing && (existing.kickoff <= new Date() || existing.result?.state !== 'pending')) return 'frozen';
+  // A pre-kick-off refresh used fresher prices than any scheduled run can; don't overwrite it.
+  if (existing?.refreshedAt && !refresh) return 'frozen';
+  const before = existing?.prediction?.pick;
+  // Approval: new tips wait for staff when required. An approved tip whose pick later changes (a
+  // refresh with new prices) goes back for review, so customers never see a pick nobody approved.
+  const required = config.approval?.required ?? true;
+  let approval;
+  if (!existing) approval = initialApproval(required);
+  else if (required && existing.approval?.state === 'approved' && before && before.outcome !== prediction.pick.outcome) {
+    approval = { state: 'pending', note: `Pick changed from ${before.outcome} to ${prediction.pick.outcome} after approval` };
+  }
+  const refreshFields = refresh
+    ? {
+      refreshedAt: new Date(),
+      earlierPick: before && before.outcome !== prediction.pick.outcome
+        ? { outcome: before.outcome, probability: before.probability, odds: before.odds, at: existing.generatedAt }
+        : null,
+    }
+    : {};
   await Tip.updateOne(
     { sport, eventId: event.id },
     {
@@ -136,6 +156,8 @@ async function saveTip(sport, { event, prediction, model }, fallbackModel, confi
         prediction,
         featured: CONFIDENCE_RANK[prediction.confidence] >= CONFIDENCE_RANK[config.featuredConfidence],
         generatedAt: new Date(),
+        ...refreshFields,
+        ...(approval && { approval }),
       },
       $setOnInsert: { 'result.state': 'pending' },
     },
@@ -187,6 +209,126 @@ export function generateTips(opts = {}) {
   });
 }
 
+// ---------------------------------------------------------------- pre-kick-off refresh and closing line
+
+const MINUTE = 60e3;
+const REFRESH_MIN_LEAD_MS = 10 * MINUTE; // too close to the start to be worth changing a tip
+const CLOSING_LEAD_MS = 10 * MINUTE; // closing price taken in the last 10 minutes before the start
+const CLOSING_GRACE_MS = 15 * MINUTE; // still try shortly after a missed tick
+
+const groupBy = (items, key) => {
+  const out = new Map();
+  for (const it of items) out.set(key(it), [...(out.get(key(it)) || []), it]);
+  return out;
+};
+
+/**
+ * Re-predicts unstarted tips about `refreshMinutes` before the start, with fresh bookmaker prices
+ * (which by then reflect line-ups and late news) and the latest results. Each tip is refreshed once.
+ */
+export function refreshTips(opts = {}) {
+  return runJob('tips-refresh', opts, async (run) => {
+    const config = await TipsConfig.getSingleton();
+    const minutes = config.odds?.refreshMinutes ?? 0;
+    if (!config.enabled || !config.odds?.enabled || !minutes) return { skipped: true, note: 'Pre-kick-off refresh is turned off' };
+    const now = Date.now();
+    const due = await Tip.find({
+      'result.state': 'pending',
+      refreshedAt: { $exists: false },
+      kickoff: { $gt: new Date(now + REFRESH_MIN_LEAD_MS), $lte: new Date(now + minutes * MINUTE) },
+    }).select('sport date eventId prediction.pick.outcome');
+    if (!due.length) return { note: 'Nothing to refresh' };
+
+    let changed = 0;
+    for (const [k, tips] of groupBy(due, (t) => `${t.sport}|${t.date}`)) {
+      const [sport, date] = k.split('|');
+      const sc = config.sports[sport];
+      if (!sc?.enabled) continue;
+      let data;
+      try {
+        data = await mlService.sportsTips({
+          sport, date, leagues: sc.leagues, eventIds: tips.map((t) => t.eventId), freshOdds: true,
+          odds: { weight: config.odds.marketWeight, max: tips.length, valueEdge: config.odds.valueEdge },
+        });
+      } catch (err) {
+        run.failed += tips.length;
+        run.errors.push(`${sport} ${date}: ${err.message}`);
+        continue;
+      }
+      for (const tip of data.tips) {
+        const before = tips.find((t) => t.eventId === tip.event.id);
+        if (!before) continue;
+        if ((await saveTip(sport, tip, data.model, config, { refresh: true })) === 'updated') {
+          run.created += 1;
+          if (before.prediction?.pick?.outcome !== tip.prediction.pick.outcome) changed += 1;
+        }
+      }
+    }
+    return { note: `${run.created} tips refreshed${changed ? `, ${changed} changed pick` : ''}` };
+  });
+}
+
+const round4 = (v) => Math.round(v * 1e4) / 1e4;
+
+/**
+ * Closing line value of a tip's pick and value selection: profit per unit staked at the published
+ * price if the closing (margin-free) chance is the true one. Positive = the tip beat the market's
+ * final view. Pure, so it's unit-tested directly.
+ */
+export function closingLineValue(prediction, closing) {
+  const probs = closing?.probabilities;
+  if (!probs) return undefined;
+  const clv = (outcome, odds) => (odds && probs[outcome] != null ? round4(odds * probs[outcome] - 1) : undefined);
+  const out = {
+    pick: clv(prediction?.pick?.outcome, prediction?.pick?.odds),
+    value: clv(prediction?.value?.outcome, prediction?.value?.odds),
+  };
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Records the bookmakers' consensus in the last minutes before the start, for CLV. */
+export function captureClosingOdds(opts = {}) {
+  return runJob('tips-closing', opts, async (run) => {
+    const config = await TipsConfig.getSingleton();
+    if (!config.enabled || !config.odds?.enabled || config.odds?.closingOdds === false) {
+      return { skipped: true, note: 'Closing odds are turned off' };
+    }
+    const now = Date.now();
+    const due = await Tip.find({
+      'result.state': 'pending',
+      closing: { $exists: false },
+      'prediction.pick.odds': { $exists: true }, // CLV needs the price the tip was published at
+      kickoff: { $gt: new Date(now - CLOSING_GRACE_MS), $lte: new Date(now + CLOSING_LEAD_MS) },
+    }).select('sport eventId prediction.pick prediction.value');
+    if (!due.length) return { note: 'Nothing to record' };
+
+    for (const [sport, tips] of groupBy(due, (t) => t.sport)) {
+      for (let i = 0; i < tips.length; i += 100) {
+        const chunk = tips.slice(i, i + 100);
+        let odds;
+        try {
+          ({ odds } = await mlService.closingOdds({ sport, eventIds: chunk.map((t) => t.eventId) }));
+        } catch (err) {
+          run.failed += chunk.length;
+          run.errors.push(`${sport}: ${err.message}`);
+          continue;
+        }
+        for (const t of chunk) {
+          const block = odds[String(t.eventId)];
+          // Missing prices are recorded too, so the same event isn't asked for again.
+          t.closing = block
+            ? { at: new Date(), ...block, clv: closingLineValue(t.prediction, block) }
+            : { at: new Date(), missing: true };
+          await t.save();
+          if (block) run.created += 1;
+        }
+      }
+    }
+    return { note: `Closing odds for ${run.created} of ${due.length} tips` };
+  });
+}
+
 // ---------------------------------------------------------------- reading
 
 export async function hasFullAccess(userId, config) {
@@ -196,14 +338,17 @@ export async function hasFullAccess(userId, config) {
 }
 
 function lockTip(json) {
-  const { prediction, ...rest } = json;
+  // earlierPick and closing would give the pick away too.
+  const { prediction, earlierPick, closing, ...rest } = json; // eslint-disable-line no-unused-vars
   return { ...rest, prediction: { confidence: prediction?.confidence }, locked: true };
 }
 
-export async function trackRecord({ days = 30, sport } = {}) {
+export async function trackRecord({ days = 30, sport, required } = {}) {
   const since = addDays(utcDate(), -days);
+  if (required === undefined) required = (await TipsConfig.getSingleton()).approval?.required ?? true;
   const rows = await Tip.aggregate([
-    { $match: { date: { $gte: since }, 'result.state': { $in: ['won', 'lost'] }, ...(sport && { sport }) } },
+    // Only tips customers actually saw make up the public record.
+    { $match: { date: { $gte: since }, 'result.state': { $in: ['won', 'lost'] }, ...publishedFilter(required), ...(sport && { sport }) } },
     {
       $group: {
         _id: { sport: '$sport', featured: '$featured' },
@@ -213,12 +358,23 @@ export async function trackRecord({ days = 30, sport } = {}) {
         profit: { $sum: { $ifNull: ['$result.returns.pick', 0] } },
         valueStaked: { $sum: { $cond: [{ $ne: [{ $type: '$result.returns.value' }, 'missing'] }, 1, 0] } },
         valueProfit: { $sum: { $ifNull: ['$result.returns.value', 0] } },
+        clvCount: { $sum: { $cond: [{ $ne: [{ $type: '$closing.clv.pick' }, 'missing'] }, 1, 0] } },
+        clvSum: { $sum: { $ifNull: ['$closing.clv.pick', 0] } },
+        valueClvCount: { $sum: { $cond: [{ $ne: [{ $type: '$closing.clv.value' }, 'missing'] }, 1, 0] } },
+        valueClvSum: { $sum: { $ifNull: ['$closing.clv.value', 0] } },
       },
     },
   ]);
   const out = {};
-  for (const { _id, won, total, staked, profit, valueStaked, valueProfit } of rows) {
-    const s = (out[_id.sport] ||= { won: 0, settled: 0, featuredWon: 0, featuredSettled: 0, staked: 0, profit: 0, valueStaked: 0, valueProfit: 0 });
+  for (const { _id, won, total, staked, profit, valueStaked, valueProfit, clvCount, clvSum, valueClvCount, valueClvSum } of rows) {
+    const s = (out[_id.sport] ||= {
+      won: 0, settled: 0, featuredWon: 0, featuredSettled: 0, staked: 0, profit: 0, valueStaked: 0, valueProfit: 0,
+      clvCount: 0, clvSum: 0, valueClvCount: 0, valueClvSum: 0,
+    });
+    s.clvCount += clvCount;
+    s.clvSum += clvSum;
+    s.valueClvCount += valueClvCount;
+    s.valueClvSum += valueClvSum;
     s.won += won;
     s.settled += total;
     s.staked += staked;
@@ -236,6 +392,11 @@ export async function trackRecord({ days = 30, sport } = {}) {
     // Return on stake at bookmaker prices: +0.05 means 5 units profit per 100 staked.
     s.roi = s.staked ? s.profit / s.staked : null;
     s.valueRoi = s.valueStaked ? s.valueProfit / s.valueStaked : null;
+    // Average closing line value: +0.02 means tips were priced 2% better than the final market view.
+    s.clv = s.clvCount ? s.clvSum / s.clvCount : null;
+    s.valueClv = s.valueClvCount ? s.valueClvSum / s.valueClvCount : null;
+    delete s.clvSum;
+    delete s.valueClvSum;
   }
   return { days, since, sports: out };
 }
@@ -247,10 +408,11 @@ export async function listTips(userId, { sport, date } = {}) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : utcDate();
   const full = await hasFullAccess(userId, config);
 
+  const published = publishedFilter(config.approval?.required ?? true);
   const [items, counts, record] = await Promise.all([
-    chosen ? Tip.find({ sport: chosen, date: day }).sort({ kickoff: 1, 'league.name': 1 }) : [],
-    Tip.aggregate([{ $match: { date: day, sport: { $in: enabled } } }, { $group: { _id: '$sport', n: { $sum: 1 } } }]),
-    chosen ? trackRecord({ sport: chosen }) : { sports: {} },
+    chosen ? Tip.find({ sport: chosen, date: day, ...published }).sort({ kickoff: 1, 'league.name': 1 }) : [],
+    Tip.aggregate([{ $match: { date: day, sport: { $in: enabled }, ...published } }, { $group: { _id: '$sport', n: { $sum: 1 } } }]),
+    chosen ? trackRecord({ sport: chosen, required: config.approval?.required ?? true }) : { sports: {} },
   ]);
 
   const now = new Date();
@@ -332,6 +494,8 @@ export async function adminListTips(query = {}) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(query.date || '')) filter.date = query.date;
   if (['pending', 'won', 'lost', 'void'].includes(query.state)) filter['result.state'] = query.state;
   if (query.featured === 'true') filter.featured = true;
+  if (query.approval === 'pending') filter['approval.state'] = 'pending';
+  if (['approved', 'rejected', 'auto'].includes(query.approval)) filter['approval.state'] = query.approval;
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
   const [items, total] = await Promise.all([
@@ -355,4 +519,17 @@ export async function overrideResult(id, { state, note }, user) {
   await settleCodes();
   await settleSlips();
   return tip;
+}
+
+/**
+ * Approve or reject tips, by id or every pending tip of a sport and day. Only tips that haven't
+ * started: a tip approved after kick-off would reach customers already knowing too much.
+ */
+export async function reviewTips({ ids, sport, date, action, note }, user) {
+  const filter = { kickoff: { $gt: new Date() }, 'result.state': 'pending' };
+  if (ids?.length) filter._id = { $in: ids };
+  else if (sport && date) Object.assign(filter, { sport, date, 'approval.state': 'pending' });
+  else throw ApiError.badRequest('Choose tips, or a sport and day');
+  const res = await Tip.updateMany(filter, { $set: { approval: decided(action, user, note) } });
+  return { updated: res.modifiedCount };
 }

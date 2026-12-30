@@ -64,7 +64,7 @@ export default function Signals() {
   const save = async () => {
     setSaving(true);
     try {
-      const res = await signalsApi.saveConfig({ enabled: config.enabled, markets: config.markets, sports: config.sports });
+      const res = await signalsApi.saveConfig({ enabled: config.enabled, markets: config.markets, sports: config.sports, approval: config.approval });
       setConfig(res.data);
       toast.success(res.message);
     } catch (e) {
@@ -75,6 +75,10 @@ export default function Signals() {
   const run = async (job) => {
     try { await signalsApi.run(job); toast.success(`${JOBS[job]} started`); loadRuns(); } catch (e) { toast.error(errorMessage(e)); }
   };
+  const review = async (body) => {
+    try { const res = await signalsApi.review(body); toast.success(res.message); loadFeed(feed?.date); } catch (e) { toast.error(errorMessage(e)); }
+  };
+  const pending = feed?.items?.filter((s) => s.approval?.state === 'pending') || [];
   const setGroup = (g, patch) => setConfig((c) => ({ ...c, [g]: { ...c[g], ...patch } }));
 
   return (
@@ -119,7 +123,10 @@ export default function Signals() {
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 xl:col-span-2">
-            <label className="label cursor-pointer gap-3 text-sm"><input type="checkbox" className="toggle toggle-success" checked={config.enabled} onChange={(e) => setConfig({ ...config, enabled: e.target.checked })} /> Scheduled runs enabled</label>
+            <div className="flex flex-wrap items-center gap-6">
+              <label className="label cursor-pointer gap-3 text-sm"><input type="checkbox" className="toggle toggle-success" checked={config.enabled} onChange={(e) => setConfig({ ...config, enabled: e.target.checked })} /> Scheduled runs enabled</label>
+              <label className="label cursor-pointer gap-3 text-sm" title="On: each run waits below until staff approve it. Off: signals publish as soon as they're generated."><input type="checkbox" className="toggle toggle-primary" checked={config.approval?.required ?? true} onChange={(e) => setConfig({ ...config, approval: { ...config.approval, required: e.target.checked } })} /> Staff approve before publishing</label>
+            </div>
             <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? <span className="loading loading-spinner loading-xs" /> : <Save className="size-4" />} Save settings</button>
           </div>
         </div>
@@ -152,17 +159,20 @@ export default function Signals() {
       )}
 
       <div className="mb-3 mt-10 flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Published signals</h2>
+        <h2 className="font-semibold">Signals</h2>
+        <div className="flex items-center gap-2">
+        {pending.length > 0 && <button type="button" className="btn btn-success btn-sm" onClick={() => window.confirm(`Publish all ${pending.length} signals awaiting approval for this day?`) && review({ runDate: feed.date, action: 'approve' })}>Approve all {pending.length}</button>}
         {feed?.dates?.length > 0 && (
           <select className="select select-sm w-auto" value={feed.date} onChange={(e) => loadFeed(e.target.value)} aria-label="Run date">
             {feed.dates.map((d) => <option key={d} value={d}>{formatDate(d)}</option>)}
           </select>
         )}
+        </div>
       </div>
       {!feed?.items?.length ? <div className="glass-card flex items-center gap-3 p-6 text-sm text-base-content/60"><Radio className="size-5" /> Nothing published yet.</div> : (
         <div className="glass-card overflow-x-auto">
           <table className="table table-sm">
-            <thead><tr><th>Type</th><th>Signal</th><th>Outlook</th><th className="text-right">Strength</th></tr></thead>
+            <thead><tr><th>Type</th><th>Signal</th><th>Outlook</th><th className="text-right">Strength</th><th>Approval</th></tr></thead>
             <tbody>
               {feed.items.map((s) => (
                 <tr key={s.id}>
@@ -174,6 +184,11 @@ export default function Signals() {
                       : <span>{{ home: s.summary.home, draw: 'Draw', away: s.summary.away }[s.summary.pick?.outcome]} ({Math.round(s.summary.pick?.probability * 100)}%)</span>}
                   </td>
                   <td className="text-right font-mono">{s.type === 'market' ? `${s.strength.toFixed(2)}%` : `${s.strength}%`}</td>
+                  <td className="whitespace-nowrap">
+                    <span className={`badge badge-sm badge-soft ${{ pending: 'badge-warning', approved: 'badge-success', rejected: 'badge-error' }[s.approval?.state] || 'badge-ghost'}`}>{{ pending: 'awaiting approval', approved: 'approved', rejected: 'rejected', auto: 'automatic' }[s.approval?.state] || 'published'}</span>
+                    {s.approval?.state !== 'approved' && s.approval?.state !== 'auto' && s.approval && <button type="button" className="btn btn-success btn-xs ml-1" onClick={() => review({ ids: [s.id], action: 'approve' })}>Approve</button>}
+                    {s.approval?.state !== 'rejected' && <button type="button" className="btn btn-ghost btn-xs ml-1 text-error" onClick={() => review({ ids: [s.id], action: 'reject' })}>{s.approval?.state === 'pending' ? 'Reject' : 'Unpublish'}</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
