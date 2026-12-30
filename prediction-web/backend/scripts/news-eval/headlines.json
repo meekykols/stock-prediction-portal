@@ -1,0 +1,898 @@
+{
+ "labelledBy": "Claude (AI assistant), 2026-12-30: reference labels, not human-verified",
+ "instruments": [
+  {
+   "assetClass": "crypto",
+   "symbol": "BTCUSDT",
+   "name": "BTC"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "ETHUSDT",
+   "name": "ETH"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "BNBUSDT",
+   "name": "BNB"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "XRPUSDT",
+   "name": "XRP"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "SOLUSDT",
+   "name": "SOL"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "DOGEUSDT",
+   "name": "DOGE"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "ADAUSDT",
+   "name": "ADA"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "LINKUSDT",
+   "name": "LINK"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "AVAXUSDT",
+   "name": "AVAX"
+  },
+  {
+   "assetClass": "crypto",
+   "symbol": "LTCUSDT",
+   "name": "LTC"
+  },
+  {
+   "assetClass": "forex",
+   "symbol": "EUR_USD",
+   "name": "EUR/USD"
+  },
+  {
+   "assetClass": "commodity",
+   "symbol": "XAU_USD",
+   "name": "Gold"
+  },
+  {
+   "assetClass": "commodity",
+   "symbol": "WTICO_USD",
+   "name": "Crude oil (WTI)"
+  }
+ ],
+ "headlines": [
+  {
+   "id": "1",
+   "title": "Coinbase exec links another $1B in Bitcoin to Satoshi Nakamoto",
+   "summary": "Coinbase director Conor Grogan analyzed Bitcoin’s earliest mining activity and identified another 20,800 BTC potentially belonging to Satoshi Nakamoto.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T11:44:23.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "historical analysis"
+   }
+  },
+  {
+   "id": "2",
+   "title": "Silver Price Forecast: XAG/USD turns upside down ahead of FOMC minutes",
+   "summary": "Silver price (XAG/USD) gives back its early gains and turns negative on Wednesday, trading 0.7% down below $41 in the European session.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T11:31:12.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "silver not traded; price report"
+   }
+  },
+  {
+   "id": "3",
+   "title": "Three ways crypto could deepen its ties with Wall Street in 2027",
+   "summary": "Tokenized financial assets, institutional Bitcoin investments and prediction markets emerging as new financial data tools are some of the crypto trends that may shape the sector’s adoption in 2027.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T11:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "opinion"
+   }
+  },
+  {
+   "id": "4",
+   "title": "Gold struggles near monthly lows ahead of Fed meeting minutes",
+   "summary": "Gold (XAU/USD) finds little follow-through buying after bouncing from a fresh monthly low on Wednesday. A hawkish Federal Reserve (Fed) monetary policy outlook continues to fuel the US Dollar (USD) rally while keeping US",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T10:49:30.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "5",
+   "title": "Houthis Claim Attacks on Saudi Energy Facilities as Tanker Is Hit",
+   "summary": "The Iran-backed Houthis in Yemen have claimed attacks on energy facilities in Saudi Arabia and warned that all Saudi ports on the Red Sea could become a “theatre of military operations”, amid ongoing hostilities and thre",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-30T10:45:00.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bullish",
+      "severity": [
+       "medium",
+       "high"
+      ]
+     }
+    ],
+    "note": "attacks on Saudi energy = supply risk"
+   }
+  },
+  {
+   "id": "6",
+   "title": "Bitcoin buyers on Coinbase, Binance in focus as $50K breakout stays play",
+   "summary": "Buyers could propel Bitcoin past $50,000 amid relatively weak selling pressure near the top of its trading range, according to Glassnode.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T10:25:56.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "BTCUSDT",
+      "direction": "bullish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "analyst commentary"
+   }
+  },
+  {
+   "id": "7",
+   "title": "Bittensor stops producing blocks amid suspected crypto exploit",
+   "summary": "About $39 million worth of TAO left five Bittensor accounts before block production stopped, while Wrapped TAO plunged 77%.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T10:01:06.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "TAO not traded"
+   }
+  },
+  {
+   "id": "8",
+   "title": "Iran Says Two More Oil Tankers Explode Near the Strait of Hormuz",
+   "summary": "Two oil tankers that had used a route through the Strait of Hormuz without authorization from Iran exploded early on Wednesday, local time, the Islamic Revolutionary Guard Corps (IRGC) Navy said. One of the tankers explo",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-30T09:30:00.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bullish",
+      "severity": [
+       "high"
+      ]
+     }
+    ],
+    "note": "tanker explosions at Hormuz = major supply risk"
+   }
+  },
+  {
+   "id": "9",
+   "title": "Euro struggles against Canadian Dollar as ECB tightening peaks, French fiscal risks mount",
+   "summary": "EUR/CAD extends its losing streak for the fourth successive day, reaching a fresh 21-month low of 1.5300 during European hours on Wednesday. The currency cross struggles as the Euro (EUR) is contending with a European Ce",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T09:25:30.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "EUR_USD",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "mostly EUR/CAD price report; mentions French fiscal risk"
+   }
+  },
+  {
+   "id": "10",
+   "title": "USD/CAD Price Forecast: Bullish bias holds above 1.4400 as traders await FOMC Minutes",
+   "summary": "The USD/CAD pair attracts buyers for the third straight day and advances to a one-and-a-half-week top, around the 1.4430 region during the first half of the European session on Wednesday.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T09:00:44.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "USD/CAD not traded"
+   }
+  },
+  {
+   "id": "11",
+   "title": "EUR/USD Price Forecast: Downfall extends to near 1.0600",
+   "summary": "The Euro (EUR) slides to a fresh over 21-month low at 1.0607 against the US Dollar (USD) during the European session on Wednesday. The EUR/USD pair weakens further as the US Dollar extends the advance.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T08:56:47.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "12",
+   "title": "Dow Jones futures steady as traders await FOMC Meeting Minutes",
+   "summary": "Dow Jones futures remain steady around 50,810 during European hours on Wednesday. Meanwhile, S&P 500 futures hold ground near 7,460, and Nasdaq 100 futures gain 0.2% to trade around 28,070.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T08:32:37.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "stock futures"
+   }
+  },
+  {
+   "id": "13",
+   "title": "What EU crypto users need to know about the Jan. 1 tax deadline",
+   "summary": "EU crypto platforms face a Friday deadline to collect tax residency details from existing users, with missing information potentially blocking withdrawals.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T08:09:35.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "minor admin deadline"
+   }
+  },
+  {
+   "id": "14",
+   "title": "AUD/USD Price Forecast: Rally takes U-turn after bumping into 20-day EMA",
+   "summary": "The Australian Dollar (AUD) extends its correction against the US Dollar (USD) on Wednesday after retreating from over two-week high of 0.6536, trading 0.2% down at around 0.6484 in the European session.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T07:51:26.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "AUD/USD not traded"
+   }
+  },
+  {
+   "id": "15",
+   "title": "US Dollar Index (DXY) sits near 21-month peak, around 106.80 ahead of FOMC Minutes",
+   "summary": "The US Dollar Index (DXY), which tracks the Greenback against a basket of currencies, enters a bullish consolidation phase, trading around the 106.75-106.80 area during the first half of the European session, near the hi",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T07:44:52.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "16",
+   "title": "South Korea blocks Naver Financial’s bid for Upbit operator Dunamu",
+   "summary": "The FTC warned that the deal could restrict competition in eight markets, including crypto trading, online payments and won-denominated stablecoin issuance.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T07:44:17.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "minor for coin prices"
+   }
+  },
+  {
+   "id": "17",
+   "title": "India’s Oil Refiners Could Derail the Rupee’s Recovery",
+   "summary": "The Indian central bank has granted state oil refiners greater access to the open foreign exchange market, covering most of their U.S. dollar needs, Reuters reported today, citing unnamed sources familiar with the matter",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-30T07:15:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "rupee not traded"
+   }
+  },
+  {
+   "id": "18",
+   "title": "Forex Today: US Dollar Index holds near 22-month high ahead of FOMC Minutes",
+   "summary": "Here is what you need to know on Wednesday, December 30:",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T06:58:20.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "daily summary"
+   }
+  },
+  {
+   "id": "19",
+   "title": "Japanese Yen gains ground as intervention risks grow, traders await Fed Minutes",
+   "summary": "The USD/JPY edges lower to around 162.40 during the early European session on Wednesday. The Japanese Yen (JPY) strengthens against the US Dollar (USD) amid growing speculation that Japanese authorities may again interve",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T06:55:57.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "USD/JPY not traded"
+   }
+  },
+  {
+   "id": "20",
+   "title": "WTI declines below $78.00 as US crude stockpiles surge despite Saudi attacks, Cuba tensions",
+   "summary": "West Texas Intermediate (WTI), the US crude oil benchmark, is trading around $77.95 during the early European trading hours on Wednesday. WTI extends its downside as data showed a substantial increase in US crude oil inv",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T06:15:17.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     }
+    ],
+    "note": "new data: US stockpiles surge"
+   }
+  },
+  {
+   "id": "21",
+   "title": "Here’s what happened in crypto today",
+   "summary": "Need to know what happened in crypto today? Here is the latest news on daily trends and events impacting Bitcoin price, blockchain, DeFi, Web3 and crypto regulation.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T06:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "daily summary"
+   }
+  },
+  {
+   "id": "22",
+   "title": "Oil Prices Slip as Massive U.S. Crude Build Overshadows Houthi Attacks",
+   "summary": "Crude oil prices ticked lower today, following the latest weekly inventory estimate by the American Petroleum Institute, which showed on Tuesday a sizable build of 8.5 million barrels, trumping continued attacks on tanke",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-30T06:00:00.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     }
+    ],
+    "note": "new data: big US crude build"
+   }
+  },
+  {
+   "id": "23",
+   "title": "Indian Rupee declines further as US Dollar extends rally",
+   "summary": "The Indian Rupee (INR) extends its losing streak against the US Dollar (USD) for the fourth trading day on Wednesday. As of writing, the USD/INR pair is marginally higher to near 93.70. The pair rises further as the US D",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T05:54:10.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "rupee not traded"
+   }
+  },
+  {
+   "id": "24",
+   "title": "Swiss Franc holds gains as US Dollar steadies ahead of FOMC Meeting Minutes",
+   "summary": "USD/CHF halts its three-day winning streak, trading around 0.8670 during Asian hours on Wednesday. However, the pair could rebound as the US Dollar (USD) may draw support from expectations that the Federal Reserve (Fed) ",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T05:48:24.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "CHF not traded"
+   }
+  },
+  {
+   "id": "25",
+   "title": "AUD/JPY Price Forecast: Holds losses below 105.50, retaining negative tone under 100-day SMA",
+   "summary": "The AUD/JPY cross trades in negative territory around 105.40 during the early European trading hours on Wednesday. Interest rate differentials between Australia and Japan continue to put pressure on the Japanese Yen (JPY",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T05:16:40.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "AUD/JPY not traded"
+   }
+  },
+  {
+   "id": "26",
+   "title": "Euro languishes near March 2025 lows as USD bulls retain control ahead of FOMC Minutes",
+   "summary": "The EUR/USD pair enters a bearish consolidation phase during the Asian session, currently trading around the 1.0625-1.0620 area, or its lowest level since March 2025, touched earlier this Wednesday amid a firmer US Dolla",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T05:16:08.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "27",
+   "title": "India Gold price today: Gold rises, according to FXStreet data",
+   "summary": "Gold prices rose in India on Wednesday, according to data compiled by FXStreet.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T04:39:14.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "local price data"
+   }
+  },
+  {
+   "id": "28",
+   "title": "GBP/USD Price Forecast: Bears eye trading range break below 1.2700 as FOMC Minutes loom",
+   "summary": "The GBP/USD pair oscillates in a range during Wednesday's Asian session, currently trading around the 1.2725 area, near its lowest level since April 2025, touched earlier this month.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T04:22:57.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "GBP/USD not traded"
+   }
+  },
+  {
+   "id": "29",
+   "title": "Coinbase confirms $87.5M loss from Christmas Day exploit",
+   "summary": "Coinbase said it detected the fraudulent deposits within eight minutes and has since introduced an automated safeguard to halt Solana processing.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-30T03:58:16.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "SOLUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "Coinbase exploit; mild"
+   }
+  },
+  {
+   "id": "30",
+   "title": "Gold stalls intraday recovery from one-month low as traders eye FOMC Minutes for rate cues",
+   "summary": "Gold (XAU/USD) trims modest intraday gains during the first half of the European session, stalling its recovery move from a one-month low set earlier this Wednesday.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T03:52:18.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "31",
+   "title": "Canadian Dollar falls further as US Dollar extends rally ahead of FOMC minutes",
+   "summary": "The Canadian Dollar (CAD) weakens further against the US Dollar (USD) on Wednesday. In the Asian session, the USD/CAD pair posts a fresh weekly high, trading 0.1% to near 1.4420.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T03:22:21.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "CAD not traded"
+   }
+  },
+  {
+   "id": "32",
+   "title": "Silver Price Forecast: XAG/USD hovers around $41.00 amid hawkish Fed bets",
+   "summary": "Silver price (XAG/USD) moves sideways after two days of losses, trading around $41.20 per troy ounce during Asian hours on Wednesday. However, Silver may further depreciate as expectations build that the Federal Reserve ",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T02:33:49.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "silver not traded"
+   }
+  },
+  {
+   "id": "33",
+   "title": "United States Dollar Index softens below 107.00, Fed Minutes in focus",
+   "summary": "The US Dollar Index (DXY), an index of the value of the US Dollar (USD) measured against a basket of six world currencies, currently trades near 106.75 in the early Asian trading hours on Wednesday.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T02:33:08.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "price report"
+   }
+  },
+  {
+   "id": "34",
+   "title": "New Zealand Dollar bounces off one-week low as bullish USD caps ahead of FOMC Minutes",
+   "summary": "The NZD/USD pair rebounds from the vicinity of mid-0.5300s, or a one-week low touched during Wednesday's Asian session, and, for now, seems to have snapped a two-day losing streak.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T01:55:24.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "NZD not traded"
+   }
+  },
+  {
+   "id": "35",
+   "title": "WTI slips below $78.50 on surprise US inventory build despite Strait of Hormuz risks",
+   "summary": "West Texas Intermediate (WTI) oil price continues its losing streak for the fifth successive day, trading around $78.20 per barrel during Asian hours on Wednesday.",
+   "source": "FXStreet",
+   "publishedAt": "2026-12-30T01:46:56.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     }
+    ],
+    "note": "new data: surprise US inventory build"
+   }
+  },
+  {
+   "id": "36",
+   "title": "Can Saudi Arabia Secure a Houthi Truce in 2027?",
+   "summary": "Saudi Arabia needs to recover some of the leverage it has lost to the Houthis before it negotiates a truce, and it is preparing for its war in Yemen to last well into 2027. In November, Saudi officials briefed Western of",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-30T00:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "analysis"
+   }
+  },
+  {
+   "id": "37",
+   "title": "21Shares to shutter 9 US crypto ETFs in January",
+   "summary": "The latest closures include Ethereum and Solana staking ETFs and a Dogecoin ETF, following a “routine review” of the asset manager’s US product lineup.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T23:02:40.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "ETHUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     },
+     {
+      "symbol": "SOLUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     },
+     {
+      "symbol": "DOGEUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     }
+    ],
+    "note": "ETF closures"
+   }
+  },
+  {
+   "id": "38",
+   "title": "Why India Just Joined Trump’s Secretive 100-Year Venezuela Oil Power Play",
+   "summary": "Following the 3 January removal of President Nicolás Maduro, the resuscitation of Venezuela’s oil and gas sector has stood front and centre in U.S. President Donald Trump’s vision of an ‘Americas’ bloc that operates dire",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T23:00:00.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "long-term supply analysis"
+   }
+  },
+  {
+   "id": "39",
+   "title": "API Sees US Crude Inventories Surging",
+   "summary": "The American Petroleum Institute (API) estimated that crude oil inventories in the United States jumped by 8.5 million barrels in the week ending December 25. In the week prior, US crude oil inventories rose 2.484 millio",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T22:19:00.000Z",
+   "label": {
+    "relevant": true,
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low",
+       "medium"
+      ]
+     }
+    ],
+    "note": "API inventory +8.5M barrels"
+   }
+  },
+  {
+   "id": "40",
+   "title": "Strategy adds 2,500 BTC, but Bitcoin holdings per share fall 5%",
+   "summary": "Strategy spent $1.17 billion repurchasing preferred stock in four weeks, more than 10 times its investment in Bitcoin.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T22:12:43.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "BTCUSDT",
+      "direction": "bullish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "routine corporate buying"
+   }
+  },
+  {
+   "id": "41",
+   "title": "Polygon’s $1T stablecoin year follows shift toward payments",
+   "summary": "Polygon processed a record 2.4 billion transactions in 2026 as it expanded its payments business in emerging markets and sought new sources of revenue.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T22:09:54.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "POL not traded"
+   }
+  },
+  {
+   "id": "42",
+   "title": "Analysts Question Cuba s Threat to U.S. Oil and LNG Exports",
+   "summary": "The U.S. strikes on Cuba this Monday prompted a brief spike in oil prices due to the potential for escalation. According to President Trump himself, the strikes aimed at eliminating Cuban drone capabilities without prese",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T22:00:00.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "analysis downplaying risk"
+   }
+  },
+  {
+   "id": "43",
+   "title": "Solana lender Save to shut down after exploit, citing AI security risks",
+   "summary": "Save is winding down after more than five years of operations, following a $10,000 exploit affecting three of its lending pools.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T21:59:45.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "SOLUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "tiny exploit"
+   }
+  },
+  {
+   "id": "44",
+   "title": "BitMart liquidators, founder clash over unauthorized crypto transfers",
+   "summary": "With customer withdrawals suspended since August, uncertainty over BitMart’s remaining assets is growing ahead of a January court hearing.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T21:25:13.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "one bankrupt exchange"
+   }
+  },
+  {
+   "id": "45",
+   "title": "Wars Cost Energy Importers $680 Billion in Extra Fuel Costs",
+   "summary": "Energy importers have paid $680 billion more on buying crude oil, natural gas, and fuels this year as the Iran war and the crippled Russian refining capacity hiked benchmark oil and gas prices to 2022 highs and fuel pric",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T21:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "analysis"
+   }
+  },
+  {
+   "id": "46",
+   "title": "Ethereum to pause attester slashing amid AI security concerns",
+   "summary": "The Jan. 7 upgrade aims to protect validators from mass financial penalties while Ethereum transitions to quantum-resistant signatures.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T20:35:54.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "ETHUSDT",
+      "direction": "neutral",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "protocol change"
+   }
+  },
+  {
+   "id": "47",
+   "title": "Argentina rules out crypto payments for citizenship amid economic recession",
+   "summary": "The decision comes as Bitcoin heads for a second consecutive annual loss and Argentina seeks foreign capital to meet its debt obligations.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T19:07:10.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "minor"
+   }
+  },
+  {
+   "id": "48",
+   "title": "What Comes Next for Cuba After the U.S. Strikes on Havana?",
+   "summary": "Washington has spent all year choking off Cuba s fuel, and over the past couple of weeks things really started heating up. The U.S. rolled out new sanctions, including on companies bringing solar panels to the island, th",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T19:00:00.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "WTICO_USD",
+      "direction": "bullish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "analysis"
+   }
+  },
+  {
+   "id": "49",
+   "title": "The Trillion-Dollar Race to Fix the World’s Power Grids",
+   "summary": "Electrical grids around the globe continue to suffer from transmission losses due to inefficiencies and underinvestment in upgrades, resulting in significant power losses during delivery. Transmission losses are the elec",
+   "source": "OilPrice",
+   "publishedAt": "2026-12-29T18:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "unrelated"
+   }
+  },
+  {
+   "id": "50",
+   "title": "Crypto exchange Brasil Bitcoin halts operations after suspected $6.7M hack",
+   "summary": "The incident comes less than three weeks after the Brazilian exchange published its first proof-of-reserves report following a court order.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T17:41:49.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "small exchange hack"
+   }
+  },
+  {
+   "id": "51",
+   "title": "Bitcoin faces $45K downside risk as US Treasury yields climb",
+   "summary": "Bitcoin could fall toward $45,000 as geopolitical uncertainty and monetary policy concerns drive long-term government bond yields higher.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T16:52:31.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "BTCUSDT",
+      "direction": "bearish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "analyst warning citing yields"
+   }
+  },
+  {
+   "id": "52",
+   "title": "Stablecoins are changing Wall Street’s thinking on blockchains: Kraken co-CEO",
+   "summary": "A decade ago, Wall Street banks sought to replicate blockchain technology on private networks while stripping away one of its defining features.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T15:00:00.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "opinion"
+   }
+  },
+  {
+   "id": "53",
+   "title": "Metaplanet invests in Japanese fintech Nudge, plans Bitcoin rewards card",
+   "summary": "The planned credit card will reward everyday spending with Bitcoin and allow customers to repay their balances using the yen-pegged JPYC stablecoin.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T13:46:45.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "minor product"
+   }
+  },
+  {
+   "id": "54",
+   "title": "South Korea’s FTC backs plan to let crypto exchanges hire market makers",
+   "summary": "The FTC said the plan could narrow the liquidity gap between small and large crypto exchanges and curb price swings when tokens begin trading.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T12:51:46.000Z",
+   "label": {
+    "relevant": false,
+    "impacts": [],
+    "note": "minor regulation"
+   }
+  },
+  {
+   "id": "55",
+   "title": "Kazakhstan adds mined Bitcoin to crypto reserve, minister says",
+   "summary": "Kazakhstan is adding Bitcoin from its first strategic mining project to its national crypto reserve, whose current size remains unclear.",
+   "source": "Cointelegraph",
+   "publishedAt": "2026-12-29T12:11:54.000Z",
+   "label": {
+    "relevant": "either",
+    "impacts": [
+     {
+      "symbol": "BTCUSDT",
+      "direction": "bullish",
+      "severity": [
+       "low"
+      ]
+     }
+    ],
+    "note": "state reserve adds mined BTC"
+   }
+  }
+ ]
+}

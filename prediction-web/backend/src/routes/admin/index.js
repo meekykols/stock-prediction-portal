@@ -14,13 +14,17 @@ import * as tips from '../../controllers/admin/tips.controller.js';
 import * as codes from '../../controllers/admin/codes.controller.js';
 import * as contest from '../../controllers/admin/contest.controller.js';
 import * as crypto from '../../controllers/admin/crypto.controller.js';
-import { createSignalRules, cryptoConfigRules, marketRules, signalIdRules } from '../../validators/crypto.validator.js';
+import * as instruments from '../../controllers/admin/instruments.controller.js';
+import * as news from '../../controllers/admin/news.controller.js';
+import { newsConfigRules, newsListRules } from '../../validators/news.validator.js';
+import { createInstrumentRules, instrumentIdRules, listInstrumentsRules, updateInstrumentRules } from '../../validators/instruments.validator.js';
+import { createSignalRules, cryptoConfigRules, marketRules, reviewSignalRules, signalIdRules, strategiesRules } from '../../validators/crypto.validator.js';
 import { awardRules, contestConfigRules, exportRules, monthQuery, promoRules } from '../../validators/contest.validator.js';
 import {
   codeResultRules, codesConfigRules, createCodeRules, selectionResultRules, tipSearchRules, updateCodeRules,
 } from '../../validators/codes.validator.js';
-import { leaguesRules, overrideRules, runTipsJobRules, tipsConfigRules } from '../../validators/tips.validator.js';
-import { conversationListRules, messageRules, runJobRules, signalConfigRules } from '../../validators/chat.validator.js';
+import { leaguesRules, overrideRules, reviewTipsRules, runTipsJobRules, tipsConfigRules } from '../../validators/tips.validator.js';
+import { conversationListRules, messageRules, reviewSignalsRules, runJobRules, signalConfigRules } from '../../validators/chat.validator.js';
 import { chatLimiter } from '../../middlewares/rateLimit.js';
 import { changePasswordRules } from '../../validators/auth.validator.js';
 import { requirePermission, requireStaff, requireSuperadmin } from '../../middlewares/auth.js';
@@ -77,6 +81,7 @@ router.get('/signals/config', requirePermission(P.PREDICTIONS_MANAGE), signals.c
 router.put('/signals/config', requirePermission(P.PREDICTIONS_MANAGE), validate(signalConfigRules), signals.updateConfig);
 router.get('/signals/runs', requirePermission(P.PREDICTIONS_MANAGE), signals.runs);
 router.post('/signals/run', requirePermission(P.PREDICTIONS_MANAGE), validate(runJobRules), signals.runNow);
+router.post('/signals/review', requirePermission(P.PREDICTIONS_MANAGE), validate(reviewSignalsRules), signals.review);
 
 const tipsPerm = requirePermission(P.TIPS_MANAGE);
 router.get('/tips', tipsPerm, tips.list);
@@ -88,6 +93,7 @@ router.get('/tips/leagues', tipsPerm, validate(leaguesRules), tips.leagues);
 router.get('/tips/runs', tipsPerm, tips.runs);
 router.post('/tips/run', tipsPerm, validate(runTipsJobRules), tips.runNow);
 router.post('/tips/:id/result', tipsPerm, validate(overrideRules), tips.override);
+router.post('/tips/review', tipsPerm, validate(reviewTipsRules), tips.review);
 
 const codesPerm = requirePermission(P.CODES_MANAGE);
 router.get('/codes', codesPerm, codes.list);
@@ -124,7 +130,28 @@ router.get('/crypto/stats', cryptoPerm, crypto.stats);
 router.get('/crypto/signals', cryptoPerm, crypto.list);
 router.post('/crypto/signals', cryptoPerm, validate(createSignalRules), crypto.create);
 router.post('/crypto/signals/:id/cancel', cryptoPerm, validate(signalIdRules), crypto.cancel);
+router.post('/crypto/signals/:id/review', cryptoPerm, validate(reviewSignalRules), crypto.review);
 router.post('/crypto/track', cryptoPerm, crypto.trackNow);
+router.get('/crypto/research', cryptoPerm, crypto.research);
+router.get('/crypto/strategies', cryptoPerm, crypto.strategies);
+router.put('/crypto/strategies', cryptoPerm, validate(strategiesRules), crypto.saveStrategies);
+router.post('/crypto/strategies/run', cryptoPerm, crypto.runAuto);
+
+// Instruments the signal models trade (coins, forex pairs, commodities)
+const instrumentsPerm = requirePermission(P.INSTRUMENTS_MANAGE);
+router.get('/instruments', instrumentsPerm, validate(listInstrumentsRules), instruments.list);
+router.post('/instruments', instrumentsPerm, validate(createInstrumentRules), instruments.create);
+router.patch('/instruments/:id', instrumentsPerm, validate(updateInstrumentRules), instruments.update);
+router.delete('/instruments/:id', instrumentsPerm, validate(instrumentIdRules), instruments.remove);
+
+// News classifier and the news filter on signals
+const newsPerm = requirePermission(P.NEWS_MANAGE);
+router.get('/news', newsPerm, validate(newsListRules), news.list);
+router.put('/news/config', newsPerm, validate(newsConfigRules), news.saveConfig);
+router.post('/news/run', newsPerm, news.runNow);
+router.post('/news/retry', newsPerm, news.retry);
+router.get('/crypto/market-data', cryptoPerm, crypto.marketData);
+router.post('/crypto/market-data/collect', cryptoPerm, crypto.collectNow);
 
 const chatPerm = requirePermission(P.CHAT_RESPOND);
 router.get('/chat/conversations', chatPerm, validate(conversationListRules), chat.list);

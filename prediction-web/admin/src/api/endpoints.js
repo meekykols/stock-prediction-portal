@@ -75,6 +75,7 @@ export const signalsApi = {
   saveConfig: (body) => api.put('/signals/config', body).then((r) => r.data),
   runs: () => unwrap(api.get('/signals/runs')),
   run: (job) => api.post('/signals/run', { job }).then((r) => r.data),
+  review: (body) => api.post('/signals/review', body).then((r) => r.data),
 };
 
 export const tipsApi = {
@@ -87,6 +88,7 @@ export const tipsApi = {
   runs: () => unwrap(api.get('/tips/runs')),
   run: (job) => api.post('/tips/run', { job }).then((r) => r.data),
   setResult: (id, body) => api.post(`/tips/${id}/result`, body).then((r) => r.data),
+  review: (body) => api.post('/tips/review', body).then((r) => r.data),
 };
 
 export const codesApi = {
@@ -127,6 +129,27 @@ export const cryptoApi = {
   list: (params) => unwrap(api.get('/crypto/signals', { params: clean(params) })),
   create: (body) => api.post('/crypto/signals', body).then((r) => r.data),
   cancel: (id) => api.post(`/crypto/signals/${id}/cancel`).then((r) => r.data),
+  review: (id, body) => api.post(`/crypto/signals/${id}/review`, body).then((r) => r.data),
   track: () => api.post('/crypto/track').then((r) => r.data),
   stats: () => unwrap(api.get('/crypto/stats')),
+  research: (id) => unwrap(api.get('/crypto/research', { params: id ? { id } : {} })),
+  marketData: (asset) => unwrap(api.get('/crypto/market-data', { params: { asset, days: 180 } })),
+  collectMarketData: () => api.post('/crypto/market-data/collect').then((r) => r.data),
+  strategies: () => unwrap(api.get('/crypto/strategies')),
+  saveStrategies: (body) => api.put('/crypto/strategies', body).then((r) => r.data),
+  runStrategies: () => api.post('/crypto/strategies/run').then((r) => r.data),
+};
+
+export const instrumentsApi = {
+  list: (params) => unwrap(api.get('/instruments', { params: clean(params) })),
+  create: (body) => api.post('/instruments', body).then((r) => r.data),
+  update: (id, body) => api.patch(`/instruments/${id}`, body).then((r) => r.data),
+  remove: (id) => api.delete(`/instruments/${id}`).then((r) => r.data),
+};
+
+export const newsApi = {
+  list: (params) => unwrap(api.get('/news', { params: clean(params) })),
+  saveConfig: (body) => api.put('/news/config', body).then((r) => r.data),
+  run: () => api.post('/news/run').then((r) => r.data),
+  retry: () => api.post('/news/retry').then((r) => r.data),
 };

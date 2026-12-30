@@ -11,6 +11,8 @@ export const PERMISSIONS = Object.freeze({
   CODES_MANAGE: 'codes.manage',
   CONTEST_MANAGE: 'contest.manage',
   CRYPTO_SIGNALS: 'crypto.signals',
+  INSTRUMENTS_MANAGE: 'instruments.manage',
+  NEWS_MANAGE: 'news.manage',
   MESSAGES_VIEW: 'messages.view',
   CHAT_RESPOND: 'chat.respond',
   SETTINGS_MANAGE: 'settings.manage',

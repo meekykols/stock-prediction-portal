@@ -1,0 +1,422 @@
+{
+ "report": {
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "batchSize": 20,
+  "requests": 4,
+  "seconds": 52,
+  "headlines": 55,
+  "answered": 55,
+  "relevance": {
+   "clearCases": 44,
+   "accuracy": "100%",
+   "precision": "100%",
+   "recall": "100%",
+   "tp": 7,
+   "fp": 0,
+   "fn": 0,
+   "tn": 37
+  },
+  "impacts": {
+   "checked": 14,
+   "directionRight": "93%",
+   "severityInRange": "86%",
+   "extraSymbols": 0
+  },
+  "newsBlock": {
+   "falseBlocks": [],
+   "wrongDirection": [
+    "Analysts Question Cuba s Threat to U.S. Oil and LNG Exports (WTICO_USD: model bullish, reference bearish)"
+   ],
+   "missedHigh": []
+  },
+  "priceReportsFlagged": []
+ },
+ "predictions": {
+  "1": {
+   "relevant": false,
+   "reason": "Speculation regarding Satoshi's early mined Bitcoin does not impact actual liquid supply or market mechanics.",
+   "impacts": []
+  },
+  "2": {
+   "relevant": false,
+   "reason": "Silver is not among the traded instruments.",
+   "impacts": []
+  },
+  "3": {
+   "relevant": false,
+   "reason": "General editorial piece discussing long-term crypto trends without specific actionable catalysts.",
+   "impacts": []
+  },
+  "4": {
+   "relevant": false,
+   "reason": "Price report and market wrap discussing gold struggling near lows due to known conditions.",
+   "impacts": []
+  },
+  "5": {
+   "relevant": true,
+   "reason": "Attacks on Saudi energy facilities threaten oil supply and are bullish for crude.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bullish",
+     "severity": "high",
+     "confidence": 0.85,
+     "horizon": "days"
+    }
+   ]
+  },
+  "6": {
+   "relevant": false,
+   "reason": "Market analysis and technical commentary on Bitcoin trading range without new fundamental data.",
+   "impacts": []
+  },
+  "7": {
+   "relevant": false,
+   "reason": "Bittensor (TAO) is not among the traded crypto instruments.",
+   "impacts": []
+  },
+  "8": {
+   "relevant": true,
+   "reason": "Explosions of oil tankers near the Strait of Hormuz present a major supply threat, boosting crude oil prices.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bullish",
+     "severity": "high",
+     "confidence": 0.9,
+     "horizon": "days"
+    }
+   ]
+  },
+  "9": {
+   "relevant": false,
+   "reason": "Focuses on EUR/CAD cross, which is not in the list of traded instruments.",
+   "impacts": []
+  },
+  "10": {
+   "relevant": false,
+   "reason": "Focuses on USD/CAD, which is not in the list of traded currency pairs.",
+   "impacts": []
+  },
+  "11": {
+   "relevant": false,
+   "reason": "Price report detailing ongoing moves already in progress rather than a fresh fundamental catalyst.",
+   "impacts": []
+  },
+  "12": {
+   "relevant": false,
+   "reason": "Stock market futures update; irrelevant to our specific instruments.",
+   "impacts": []
+  },
+  "13": {
+   "relevant": false,
+   "reason": "Routine tax compliance deadline for EU crypto platforms, low macro impact.",
+   "impacts": []
+  },
+  "14": {
+   "relevant": false,
+   "reason": "Focuses on AUD/USD, which is not in the list of traded currency pairs.",
+   "impacts": []
+  },
+  "15": {
+   "relevant": false,
+   "reason": "Market wrap and summary of the US Dollar Index ahead of the FOMC minutes.",
+   "impacts": []
+  },
+  "16": {
+   "relevant": false,
+   "reason": "Regulatory block on an acquisition in South Korea affects a local operator, not a direct driver for major traded tokens.",
+   "impacts": []
+  },
+  "17": {
+   "relevant": false,
+   "reason": "Discusses Indian Rupee dynamics, which are not traded directly.",
+   "impacts": []
+  },
+  "18": {
+   "relevant": false,
+   "reason": "Daily forex preview and summary; contains no new tradeable events.",
+   "impacts": []
+  },
+  "19": {
+   "relevant": false,
+   "reason": "Focuses on USD/JPY, which is not among the traded currency pairs.",
+   "impacts": []
+  },
+  "20": {
+   "relevant": true,
+   "reason": "Surging US crude inventories push WTI oil prices lower despite geopolitical tensions.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.85,
+     "horizon": "days"
+    }
+   ]
+  },
+  "21": {
+   "relevant": false,
+   "reason": "General daily crypto roundup, contains no specific new trading event.",
+   "impacts": []
+  },
+  "22": {
+   "relevant": true,
+   "reason": "API crude inventory report shows a sizable build, bearish for oil prices.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.8,
+     "horizon": "days"
+    }
+   ]
+  },
+  "23": {
+   "relevant": false,
+   "reason": "Covers INR movement which is not in the traded assets list.",
+   "impacts": []
+  },
+  "24": {
+   "relevant": false,
+   "reason": "Discusses USD/CHF and expectations ahead of the FOMC minutes, which is market wrap commentary.",
+   "impacts": []
+  },
+  "25": {
+   "relevant": false,
+   "reason": "Discusses AUD/JPY which is not in the traded asset list.",
+   "impacts": []
+  },
+  "26": {
+   "relevant": false,
+   "reason": "Price report and market wrap on EUR/USD.",
+   "impacts": []
+  },
+  "27": {
+   "relevant": false,
+   "reason": "Local retail gold price report in India, not relevant to global XAU/USD benchmark.",
+   "impacts": []
+  },
+  "28": {
+   "relevant": false,
+   "reason": "Technical price analysis and forecast for GBP/USD.",
+   "impacts": []
+  },
+  "29": {
+   "relevant": true,
+   "reason": "Coinbase confirms exploit and halts Solana processing, negative for Solana network perception.",
+   "impacts": [
+    {
+     "symbol": "SOLUSDT",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.75,
+     "horizon": "days"
+    }
+   ]
+  },
+  "30": {
+   "relevant": false,
+   "reason": "Intraday price stall report on gold, no new fundamental event.",
+   "impacts": []
+  },
+  "31": {
+   "relevant": false,
+   "reason": "Market wrap on CAD/USD.",
+   "impacts": []
+  },
+  "32": {
+   "relevant": false,
+   "reason": "Silver price forecast and commentary.",
+   "impacts": []
+  },
+  "33": {
+   "relevant": false,
+   "reason": "Market wrap on DXY index.",
+   "impacts": []
+  },
+  "34": {
+   "relevant": false,
+   "reason": "Market wrap on NZD/USD.",
+   "impacts": []
+  },
+  "35": {
+   "relevant": true,
+   "reason": "Surprise US inventory build drives WTI prices lower.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.8,
+     "horizon": "days"
+    }
+   ]
+  },
+  "36": {
+   "relevant": false,
+   "reason": "Long-term geopolitical analysis on Saudi-Houthi relations, no immediate supply shock.",
+   "impacts": []
+  },
+  "37": {
+   "relevant": true,
+   "reason": "21Shares shutting down multiple crypto ETFs including ETH, SOL, and DOGE products is bearish for those assets.",
+   "impacts": [
+    {
+     "symbol": "ETHUSDT",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.75,
+     "horizon": "weeks"
+    },
+    {
+     "symbol": "SOLUSDT",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.75,
+     "horizon": "weeks"
+    },
+    {
+     "symbol": "DOGEUSDT",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.75,
+     "horizon": "weeks"
+    }
+   ]
+  },
+  "38": {
+   "relevant": false,
+   "reason": "Opinion and strategic analysis on Venezuelan oil policy changes.",
+   "impacts": []
+  },
+  "39": {
+   "relevant": true,
+   "reason": "API reports crude inventory surge of 8.5 million barrels, bearish for oil.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bearish",
+     "severity": "medium",
+     "confidence": 0.85,
+     "horizon": "days"
+    }
+   ]
+  },
+  "40": {
+   "relevant": false,
+   "reason": "Corporate treasury update and routine BTC purchase commentary, minimal immediate directional impact.",
+   "impacts": []
+  },
+  "41": {
+   "relevant": false,
+   "reason": "Polygon news does not directly impact the traded assets.",
+   "impacts": []
+  },
+  "42": {
+   "relevant": true,
+   "reason": "U.S. strikes on Cuba prompt oil supply concerns and a spike in crude prices.",
+   "impacts": [
+    {
+     "symbol": "WTICO_USD",
+     "direction": "bullish",
+     "severity": "medium",
+     "confidence": 0.6,
+     "horizon": "days"
+    }
+   ]
+  },
+  "43": {
+   "relevant": true,
+   "reason": "Solana lending platform Save shutting down after an exploit negatively impacts Solana ecosystem sentiment.",
+   "impacts": [
+    {
+     "symbol": "SOLUSDT",
+     "direction": "bearish",
+     "severity": "low",
+     "confidence": 0.5,
+     "horizon": "days"
+    }
+   ]
+  },
+  "44": {
+   "relevant": false,
+   "reason": "BitMart exchange issues are specific to that platform and do not materially move major traded tokens.",
+   "impacts": []
+  },
+  "45": {
+   "relevant": false,
+   "reason": "Year-end recap of energy costs provides background information rather than new short-term catalysts.",
+   "impacts": []
+  },
+  "46": {
+   "relevant": true,
+   "reason": "Ethereum network upgrade to pause attester slashing affects validator economics.",
+   "impacts": [
+    {
+     "symbol": "ETHUSDT",
+     "direction": "neutral",
+     "severity": "low",
+     "confidence": 0.4,
+     "horizon": "days"
+    }
+   ]
+  },
+  "47": {
+   "relevant": false,
+   "reason": "Argentina's stance on citizenship payments has negligible impact on global crypto markets.",
+   "impacts": []
+  },
+  "48": {
+   "relevant": false,
+   "reason": "Analytical overview on Cuba and fuel sanctions lacks new tradeable events.",
+   "impacts": []
+  },
+  "49": {
+   "relevant": false,
+   "reason": "General discussion of global power grids is not relevant to traded commodities or currencies.",
+   "impacts": []
+  },
+  "50": {
+   "relevant": false,
+   "reason": "Small exchange hack in Brazil is isolated and does not impact major global crypto markets.",
+   "impacts": []
+  },
+  "51": {
+   "relevant": false,
+   "reason": "Price forecast and analysis piece regarding Bitcoin downside risk.",
+   "impacts": []
+  },
+  "52": {
+   "relevant": false,
+   "reason": "Opinion and commentary piece about stablecoins and Wall Street.",
+   "impacts": []
+  },
+  "53": {
+   "relevant": false,
+   "reason": "Corporate investment in a Japanese fintech and Bitcoin rewards card is minor news.",
+   "impacts": []
+  },
+  "54": {
+   "relevant": false,
+   "reason": "South Korea regulatory consideration for market makers has low immediate impact.",
+   "impacts": []
+  },
+  "55": {
+   "relevant": true,
+   "reason": "Kazakhstan adding mined Bitcoin to national reserves is bullish for adoption.",
+   "impacts": [
+    {
+     "symbol": "BTCUSDT",
+     "direction": "bullish",
+     "severity": "low",
+     "confidence": 0.6,
+     "horizon": "days"
+    }
+   ]
+  }
+ }
+}
