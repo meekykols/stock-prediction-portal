@@ -29,7 +29,7 @@ Effective date: {{effectiveDate}}
 - Tell us at {{supportEmail}} if you think your account has been used without permission.
 
 ## 4. Subscriptions and payment
-- Paid plans are billed in advance through our payment provider, Paystack. Prices are shown on the [Pricing](/pricing) page in the currency stated there.
+- Paid plans are billed in advance through our payment providers, Paystack or Flutterwave (your choice at checkout). Prices are shown on the [Pricing](/pricing) page in the currency stated there.
 - Subscriptions renew automatically at the end of each period unless you cancel. You can cancel at any time from your account; you keep access until the end of the period you have paid for.
 - We may change prices with at least [14] days' notice before your next renewal. Refunds are covered by our [Refund Policy](/legal/refunds).
 
@@ -75,7 +75,7 @@ Effective date: {{effectiveDate}}
 
 ## 1. What we collect
 - **Account details:** name, email address, and optionally phone number and country.
-- **Payments:** handled by Paystack. We do not receive or store your card details; we keep the payment reference, amount, plan and status.
+- **Payments:** handled by Paystack or Flutterwave, whichever you choose. We do not receive or store your card details; we keep the payment reference, amount, plan and status.
 - **Use of the Service:** predictions you request, tips and signals you open, booking codes, contest picks, and your settings.
 - **Telegram:** if you connect alerts, your Telegram chat ID and username.
 - **Support:** messages you send through live chat or the contact form.
@@ -93,7 +93,7 @@ We do not sell your personal data.
 
 ## 3. Who we share it with
 Only service providers who help us run the Service, under contract, and only what they need:
-- Paystack (payments);
+- Paystack and Flutterwave (payments);
 - our hosting and database providers [name them, e.g. your cloud host and MongoDB provider];
 - Cloudinary (images uploaded to the site);
 - Telegram (only if you connect alerts).
@@ -145,7 +145,7 @@ You can cancel at any time from your account. Cancelling stops the next renewal;
 - When an account was closed for breaking our Terms, except where the law requires a refund.
 
 ## 4. How to ask
-Email {{supportEmail}} with your account email and the Paystack payment reference. Approved refunds go back to the original payment method through Paystack, usually within [5–10 working days], depending on your bank.
+Email {{supportEmail}} with your account email and the payment reference from your receipt. Approved refunds go back to the original payment method through the provider you paid with (Paystack or Flutterwave), usually within [5–10 working days], depending on your bank.
 
 ## 5. Your legal rights
 This policy does not take away any rights you have under Nigerian consumer protection law.`;

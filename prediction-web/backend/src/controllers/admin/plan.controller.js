@@ -16,6 +16,7 @@ export const update = asyncHandler(async (req, res) => {
   plan.set(req.body);
   if (plan.isModified('price') || plan.isModified('interval') || plan.isModified('currency')) {
     plan.paystackPlanCode = undefined;
+    plan.flutterwavePlanId = undefined;
   }
   await plan.save();
   res.json({ success: true, data: plan });

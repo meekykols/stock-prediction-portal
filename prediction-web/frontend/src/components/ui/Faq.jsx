@@ -17,7 +17,7 @@ export default function Faq() {
     },
     {
       q: 'How are payments handled?',
-      a: 'Payments are processed by Paystack. We never see or store your full card details.',
+      a: 'Payments are processed by Paystack or Flutterwave, your choice at checkout. We never see or store your full card details.',
     },
     {
       q: 'Is this financial or betting advice?',

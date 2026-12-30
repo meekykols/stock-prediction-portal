@@ -137,6 +137,7 @@ export default function Plans() {
               </ul>
               <p className="mt-3 text-xs text-base-content/50">
                 Paystack: {p.price === 0 ? 'not needed' : p.paystackPlanCode ? <span className="font-mono">{p.paystackPlanCode}</span> : 'created at first checkout'}
+                {p.price > 0 && <> · Flutterwave: {p.flutterwavePlanId ? <span className="font-mono">{p.flutterwavePlanId}</span> : 'created at first checkout'}</>}
               </p>
               <div className="mt-4 flex gap-2 border-t border-base-content/10 pt-4">
                 <button type="button" className="btn btn-sm btn-ghost border-base-content/10" onClick={() => setEditing(p)}><Pencil className="size-4" /> Edit</button>

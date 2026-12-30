@@ -9,16 +9,20 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 const MAX_ATTEMPTS = 6;
 
-/** Paystack redirects here with ?reference=… (and ?trxref=…) after checkout. */
+/** Paystack redirects here with ?reference=… (and ?trxref=…); Flutterwave with our ?provider=flutterwave&reference=… plus its own params. */
 export default function BillingCallback() {
   useDocumentTitle('Confirming payment');
   const [params] = useSearchParams();
   const reference = params.get('reference') || params.get('trxref');
   const dispatch = useDispatch();
-  const [state, setState] = useState({ phase: reference ? 'verifying' : 'error', message: reference ? '' : 'Missing payment reference.' });
+  // Flutterwave adds ?status=cancelled when the customer closes its checkout: nothing was charged.
+  const cancelledAtFlutterwave = params.get('provider') === 'flutterwave' && params.get('status') === 'cancelled';
+  const [state, setState] = useState(cancelledAtFlutterwave
+    ? { phase: 'failed', status: 'abandoned' }
+    : { phase: reference ? 'verifying' : 'error', message: reference ? '' : 'Missing payment reference.' });
 
   useEffect(() => {
-    if (!reference) return undefined;
+    if (!reference || cancelledAtFlutterwave) return undefined;
     let cancelled = false;
     let timer;
 
@@ -43,7 +47,7 @@ export default function BillingCallback() {
     };
     attempt(1);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [reference, dispatch]);
+  }, [reference, dispatch, cancelledAtFlutterwave]);
 
   const views = {
     verifying: {

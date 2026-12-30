@@ -34,6 +34,13 @@ export const env = {
     publicKey: process.env.PAYSTACK_PUBLIC_KEY || '',
     baseUrl: process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co',
   },
+  // Second payment option (optional). Secret key and the webhook "secret hash" from the
+  // Flutterwave dashboard (Settings → API keys / Webhooks).
+  flutterwave: {
+    secretKey: process.env.FLUTTERWAVE_SECRET_KEY || '',
+    webhookHash: process.env.FLUTTERWAVE_WEBHOOK_HASH || '',
+    baseUrl: (process.env.FLUTTERWAVE_BASE_URL || 'https://api.flutterwave.com/v3').replace(/\/$/, ''),
+  },
   // Admin console URL, for links in staff alerts (optional).
   adminUrl: (process.env.ADMIN_URL || '').trim().replace(/\/$/, ''),
   // Public URL of the customer site (Paystack redirects here after checkout).

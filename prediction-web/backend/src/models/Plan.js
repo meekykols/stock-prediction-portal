@@ -23,6 +23,7 @@ const planSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
     paystackPlanCode: { type: String, trim: true },
+    flutterwavePlanId: Number, // created at the first Flutterwave checkout, like the Paystack code
   },
   {
     timestamps: true,

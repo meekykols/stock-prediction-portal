@@ -76,16 +76,24 @@ function CurrentPlanCard({ summary, plan, onChanged }) {
       {sub?.paymentIssue && (
         <div role="alert" className="alert alert-warning alert-soft mt-5">
           <AlertTriangle className="size-5" />
-          <span>We couldn&apos;t charge your card for the latest renewal. Update your card to keep your plan.</span>
-          <button type="button" className="btn btn-sm btn-warning" onClick={() => act('card')} disabled={busy}>Update card</button>
+          {sub.source === 'flutterwave' ? (
+            <span>We couldn&apos;t charge your card for the latest renewal. To keep your plan, turn auto-renew off and subscribe again with a working card.</span>
+          ) : (
+            <>
+              <span>We couldn&apos;t charge your card for the latest renewal. Update your card to keep your plan.</span>
+              <button type="button" className="btn btn-sm btn-warning" onClick={() => act('card')} disabled={busy}>Update card</button>
+            </>
+          )}
         </div>
       )}
 
       {sub && sub.source !== 'admin' && (
         <div className="mt-5 flex flex-wrap gap-2 border-t border-base-content/10 pt-5">
-          <button type="button" className="btn btn-sm btn-ghost border-base-content/10" onClick={() => act('card')} disabled={busy}>
-            {busy === 'card' ? <span className="loading loading-spinner loading-xs" /> : <CreditCard className="size-4" />} Update card
-          </button>
+          {sub.source !== 'flutterwave' && (
+            <button type="button" className="btn btn-sm btn-ghost border-base-content/10" onClick={() => act('card')} disabled={busy}>
+              {busy === 'card' ? <span className="loading loading-spinner loading-xs" /> : <CreditCard className="size-4" />} Update card
+            </button>
+          )}
           {sub.autoRenew ? (
             <button type="button" className="btn btn-sm btn-ghost text-error" onClick={() => confirmRef.current?.showModal()} disabled={busy}>
               <XCircle className="size-4" /> Cancel auto-renew
@@ -128,6 +136,7 @@ export default function Billing() {
   const [summary, setSummary] = useState(null);
   const [payments, setPayments] = useState(null);
   const [checkingOut, setCheckingOut] = useState(null);
+  const [method, setMethod] = useState(null); // 'paystack' | 'flutterwave', when both are offered
 
   useEffect(() => { dispatch(fetchPlans()); }, [dispatch]);
   useEffect(() => {
@@ -143,7 +152,7 @@ export default function Billing() {
   const checkout = async (plan) => {
     setCheckingOut(plan.slug);
     try {
-      const { authorizationUrl } = await billingApi.checkout(plan.slug);
+      const { authorizationUrl } = await billingApi.checkout(plan.slug, provider);
       window.location.assign(authorizationUrl);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -152,6 +161,9 @@ export default function Billing() {
   };
 
   const paymentsEnabled = summary?.paymentsEnabled;
+  const offered = ['paystack', 'flutterwave'].filter((p) => summary?.providers?.[p] ?? (p === 'paystack' && paymentsEnabled));
+  const provider = offered.includes(method) ? method : offered[0];
+  const PROVIDER_NAME = { paystack: 'Paystack', flutterwave: 'Flutterwave' };
   const hasPaid = Boolean(summary?.subscription) && summary.subscription.source !== 'admin';
 
   const actionFor = (plan) => {
@@ -187,9 +199,19 @@ export default function Billing() {
 
       <div className="mt-10 mb-6 flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-lg font-semibold">Available plans</h2>
+        {offered.length > 1 && (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-base-content/70">Pay with</span>
+            <div className="join" role="radiogroup" aria-label="Payment provider">
+              {offered.map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={provider === p} className={`btn btn-sm join-item ${provider === p ? 'btn-primary' : 'btn-ghost border-base-content/10'}`} onClick={() => setMethod(p)}>{PROVIDER_NAME[p]}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {paymentsEnabled && (
           <p className="flex items-center gap-1.5 text-xs text-base-content/60">
-            <Lock className="size-3.5" /> Secure checkout by Paystack. A new plan starts immediately; unused time on the old plan isn&apos;t refunded. By subscribing you agree to our <Link to="/legal/terms" className="link">Terms</Link> and <Link to="/legal/refunds" className="link">Refund Policy</Link>.
+            <Lock className="size-3.5" /> Secure checkout by {PROVIDER_NAME[provider]}. A new plan starts immediately; unused time on the old plan isn&apos;t refunded. By subscribing you agree to our <Link to="/legal/terms" className="link">Terms</Link> and <Link to="/legal/refunds" className="link">Refund Policy</Link>.
           </p>
         )}
       </div>

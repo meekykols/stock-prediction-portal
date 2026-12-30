@@ -24,7 +24,7 @@ const FEATURES = [
   { icon: Gauge, title: 'Transparent accuracy', text: 'Every forecast ships with R², RMSE and MSE. You see how well the model fits before you rely on it.' },
   { icon: Zap, title: 'Premium signals', text: 'A curated feed of the strongest model outputs, delivered to your dashboard as soon as they are generated.' },
   { icon: MessagesSquare, title: 'Live support', text: 'Talk to a real person from inside the app. Paid plans get live chat with priority for Elite members.' },
-  { icon: ShieldCheck, title: 'Secure payments', text: 'Subscriptions are billed through Paystack. Cancel any time from your billing page.' },
+  { icon: ShieldCheck, title: 'Secure payments', text: 'Subscriptions are billed through Paystack or Flutterwave. Cancel any time from your billing page.' },
 ];
 
 const STEPS = [

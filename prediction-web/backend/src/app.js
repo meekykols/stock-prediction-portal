@@ -10,6 +10,7 @@ import adminRoutes from './routes/admin/index.js';
 import { apiLimiter } from './middlewares/rateLimit.js';
 import { errorHandler, notFound } from './middlewares/error.js';
 import { paystackWebhook } from './controllers/webhooks/paystack.controller.js';
+import { flutterwaveWebhook } from './controllers/webhooks/flutterwave.controller.js';
 
 export function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
 
   // Webhooks need the raw body for signature checks, so they go before express.json().
   app.post('/api/webhooks/paystack', express.raw({ type: '*/*', limit: '1mb' }), paystackWebhook);
+  app.post('/api/webhooks/flutterwave', express.raw({ type: '*/*', limit: '1mb' }), flutterwaveWebhook);
 
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());

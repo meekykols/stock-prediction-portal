@@ -11,7 +11,7 @@ export const payments = asyncHandler(async (req, res) => {
 });
 
 export const checkout = asyncHandler(async (req, res) => {
-  res.status(201).json({ success: true, data: await billing.startCheckout(req.user, req.body.plan) });
+  res.status(201).json({ success: true, data: await billing.startCheckout(req.user, req.body.plan, req.body.provider) });
 });
 
 export const verify = asyncHandler(async (req, res) => {
