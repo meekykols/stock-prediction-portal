@@ -37,6 +37,7 @@ function SignalCard({ s }) {
       <article className="glass-card flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between text-sm">
           <span className="badge badge-sm badge-ghost">{KIND_LABEL[kindOf(s)]} · {EXCHANGE[s.exchange]} · {s.timeframe}</span>
+          {s.unverified && <span className="badge badge-sm badge-warning gap-1" title="This strategy hasn't passed our backtests and paper trading yet. Trade it with extra care.">Unverified strategy</span>}
           <span className="text-xs text-base-content/50">{formatDateTime(s.createdAt)}</span>
         </div>
         <div className="flex items-center gap-3 rounded-box border border-dashed border-base-content/15 p-4">
@@ -60,6 +61,7 @@ function SignalCard({ s }) {
         <span className={`badge gap-1 font-semibold ${long ? 'badge-success' : 'badge-error'}`}>{long ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}{long ? 'LONG' : 'SHORT'}</span>
         <h3 className="font-mono text-lg font-bold">{s.symbol}</h3>
         <span className="text-xs text-base-content/60">{EXCHANGE[s.exchange]} · {s.timeframe} · {KIND_LABEL[kindOf(s)]}</span>
+        {s.unverified && <span className="badge badge-sm badge-warning gap-1" title="This strategy hasn't passed our backtests and paper trading yet. Trade it with extra care.">Unverified strategy</span>}
         <span className={`badge badge-sm badge-soft ml-auto gap-1 ${st.cls}`}><st.icon className="size-3.5" />{st.text}</span>
       </header>
       <ul className="divide-y divide-base-content/5 rounded-box bg-base-content/5 px-3">
@@ -150,7 +152,8 @@ export default function CryptoSignals() {
     for (const [k, v] of Object.entries(patch)) (v ? next.set(k, v) : next.delete(k));
     setParams(next, { replace: true });
   };
-  const kinds = [['', 'All'], ['manual', 'Analyst'], ...(data?.styles?.swing !== false ? [['swing', 'Swing']] : []), ...(data?.styles?.day !== false ? [['day', 'Day trade']] : [])];
+  // Automatic kinds appear only when that kind of strategy signal is switched on.
+  const kinds = [['', 'All'], ['manual', 'Analyst'], ...(data?.automatic?.swing ? [['swing', 'Swing']] : []), ...(data?.automatic?.day ? [['day', 'Day trade']] : [])];
   const locked = data?.items?.filter((s) => s.locked).length ?? 0;
 
   return (

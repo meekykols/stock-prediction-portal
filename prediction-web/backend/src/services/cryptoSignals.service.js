@@ -1,15 +1,25 @@
 import { CryptoConfig, CryptoSignal } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
-import { advance, closeAtMarket, initialState, rewardRisk, validateLevels } from '../utils/signalMath.js';
+import { advance, closeAtMarket, dirOf, initialState, rewardRisk, targetPrices, validateLevels } from '../utils/signalMath.js';
+import { decided } from '../utils/approval.js';
+import { STRATEGIES } from '../research/strategies.js';
 import { exchange, resolveSymbol, roundToTick } from './exchanges/index.js';
 import { getCurrentEntitlement } from './subscription.service.js';
 import { notifySignal } from './telegram.service.js';
 
 const HOUR = 3600e3;
 const MINUTE = 60e3;
-export const styleOf = (timeframe) => (timeframe === '15m' ? 'day' : 'swing');
+export const styleOf = (timeframe) => (['15m', '30m'].includes(timeframe) ? 'day' : 'swing');
 const kindOf = (s) => (s.source === 'manual' ? 'manual' : s.style);
-const notify = (signal, events) => notifySignal(signal, events).catch((err) => console.error('[crypto] notify failed:', err.message));
+// Approval states that keep a signal away from customers (see utils/approval.js).
+const UNPUBLISHED = ['pending', 'rejected', 'expired'];
+
+/** Telegram for public signals only: paper (staff-only) signals never leave the console. */
+export function notifySignalSafely(signal, events) {
+  if (signal.visibility === 'staff' || UNPUBLISHED.includes(signal.approval?.state)) return;
+  notifySignal(signal, events).catch((err) => console.error('[crypto] notify failed:', err.message));
+}
+const notify = notifySignalSafely;
 
 // ---------------------------------------------------------------- settings helpers
 
@@ -102,6 +112,74 @@ export async function cancelSignal(id) {
   return signal;
 }
 
+// ---------------------------------------------------------------- approval
+
+/**
+ * Approve or reject a live strategy signal waiting for review. Approval re-prices it: entry at the
+ * current price, the same stop distance and R targets. If price has already gone past the original
+ * stop or first target, the setup is gone and approval is refused (reject it instead).
+ */
+export async function reviewSignal(id, { action, note }, user) {
+  const [signal, config] = await Promise.all([CryptoSignal.findById(id), CryptoConfig.getSingleton()]);
+  if (!signal) throw ApiError.notFound('Signal not found');
+  if (signal.status !== 'review') throw ApiError.badRequest('This signal is not waiting for approval');
+  const now = Date.now();
+  const expiryMs = (config.approval?.expiryMinutes ?? 120) * MINUTE;
+  if (now - signal.createdAt.getTime() > expiryMs) {
+    await expireUnapproved();
+    throw ApiError.badRequest('This signal waited too long and has expired');
+  }
+
+  if (action === 'reject') {
+    Object.assign(signal, { status: 'cancelled', outcome: 'rejected', closedAt: new Date(now), approval: decided('reject', user, note) });
+    signal.events.push({ type: 'rejected', at: new Date(now) });
+    await signal.save();
+    return signal;
+  }
+
+  const price = await exchange(signal.exchange).price(signal.symbol);
+  const d = dirOf(signal.side);
+  if (d * (price - signal.sl) <= 0) throw new ApiError(422, `Price (${price}) has already passed the original stop (${signal.sl}). Reject this signal.`, undefined, 'setup_gone');
+  if (d * (price - signal.tps[0]) >= 0) throw new ApiError(422, `Price (${price}) has already reached the first target (${signal.tps[0]}). Reject this signal.`, undefined, 'setup_gone');
+
+  const info = await resolveSymbol(signal.exchange, signal.symbol);
+  const tick = (p) => roundToTick(p, info.tickSize);
+  const slDist = Math.abs(signal.entry - signal.sl);
+  const entry = tick(price);
+  const rs = STRATEGIES[signal.strategy]?.tps ?? signal.rr;
+  const levels = { side: signal.side, entry, sl: tick(entry - d * slDist), tps: targetPrices({ side: signal.side, entry, slDist, rs }).map(tick).filter((p) => p > 0) };
+  const problem = !levels.tps.length ? 'No reachable target at this price' : validateLevels(levels);
+  if (problem) throw new ApiError(422, `Can't re-price this signal: ${problem}. Reject it.`, undefined, 'invalid_levels');
+
+  const holdMs = signal.maxHoldUntil.getTime() - signal.createdAt.getTime();
+  const proposed = { entry: signal.entry, sl: signal.sl, tps: [...signal.tps] };
+  Object.assign(signal, levels, initialState({ ...levels, entryType: 'market' }), {
+    rr: rewardRisk(levels), priceAtPost: price, filledAt: new Date(now),
+    lastCandleT: Math.floor(now / MINUTE) * MINUTE, maxHoldUntil: new Date(now + holdMs),
+    approval: decided('approve', user, note),
+  });
+  signal.events.push(
+    { type: 'approved', at: new Date(now), price: proposed.entry },
+    { type: 'posted', at: new Date(now), price: entry },
+    { type: 'filled', at: new Date(now), price: entry },
+  );
+  await signal.save();
+  notify(signal, [{ type: 'posted' }]);
+  return signal;
+}
+
+/** Live strategy signals nobody reviewed in time expire; they're kept for the record, never published. */
+export async function expireUnapproved() {
+  const config = await CryptoConfig.getSingleton();
+  const cutoff = new Date(Date.now() - (config.approval?.expiryMinutes ?? 120) * MINUTE);
+  const res = await CryptoSignal.updateMany(
+    { status: 'review', createdAt: { $lt: cutoff } },
+    { $set: { status: 'expired', outcome: 'not_approved', closedAt: new Date(), 'approval.state': 'expired' }, $push: { events: { type: 'not_approved', at: new Date() } } },
+  );
+  if (res.modifiedCount) console.log(`[crypto] ${res.modifiedCount} signal(s) expired without approval`);
+  return res.modifiedCount;
+}
+
 // ---------------------------------------------------------------- tracking
 
 const STATE_FIELDS = ['status', 'stop', 'tpHit', 'remaining', 'realizedR', 'lastCandleT', 'filledAt', 'closedAt', 'outcome', 'resultR'];
@@ -118,6 +196,7 @@ export async function trackSignals() {
   tracking = true;
   const run = { created: 0, failed: 0, errors: [] };
   try {
+    await expireUnapproved();
     const open = await CryptoSignal.find({ status: { $in: ['pending', 'active'] } });
     if (!open.length) return { open: 0, ...run };
     const groups = new Map();
@@ -175,14 +254,15 @@ async function allowedKinds(userId, config) {
 function lock(json) {
   return {
     id: json.id, source: json.source, style: json.style, exchange: json.exchange, timeframe: json.timeframe,
-    status: json.status, createdAt: json.createdAt, rr: json.rr, locked: true,
+    status: json.status, createdAt: json.createdAt, rr: json.rr, unverified: json.unverified, locked: true,
   };
 }
 
 export async function trackRecord({ days = 30, filter = {} } = {}) {
   const since = new Date(Date.now() - days * 24 * HOUR);
   const rows = await CryptoSignal.aggregate([
-    { $match: { status: 'closed', closedAt: { $gte: since }, ...filter } },
+    // Paper (staff-only) signals are never part of the public record.
+    { $match: { status: 'closed', closedAt: { $gte: since }, visibility: { $ne: 'staff' }, 'approval.state': { $nin: UNPUBLISHED }, ...filter } },
     {
       $group: {
         // Staff signals count as one kind whatever their timeframe; automatic ones by style.
@@ -210,6 +290,8 @@ export async function listForCustomer(userId, { view = 'live', kind } = {}) {
   const filter = view === 'closed'
     ? { status: { $in: ['closed', 'expired', 'cancelled'] }, closedAt: { $gte: new Date(Date.now() - 30 * 24 * HOUR) } }
     : { status: { $in: ['pending', 'active'] } };
+  filter.visibility = { $ne: 'staff' }; // paper signals stay in the console
+  filter['approval.state'] = { $nin: UNPUBLISHED }; // nor do unapproved ones
   if (kind === 'manual') filter.source = 'manual';
   if (kind === 'swing' || kind === 'day') Object.assign(filter, { source: 'auto', style: kind });
   const [items, record] = await Promise.all([
@@ -221,6 +303,7 @@ export async function listForCustomer(userId, { view = 'live', kind } = {}) {
     paused: config.paused.on ? { reason: config.paused.reason, until: config.paused.until } : null,
     access: { kinds: [...allowed], plans: config.plans },
     styles: { swing: config.styles.swing.enabled, day: config.styles.day.enabled },
+    automatic: { swing: Boolean(config.automatic?.swing), day: Boolean(config.automatic?.day) },
     record,
     items: items.map((s) => {
       const json = { ...s.toJSON(), postedBy: s.createdBy?.firstName };
@@ -233,9 +316,12 @@ export async function listForCustomer(userId, { view = 'live', kind } = {}) {
 
 export async function adminList(query = {}) {
   const filter = {};
-  if (query.view === 'open') filter.status = { $in: ['pending', 'active'] };
+  if (query.view === 'open') filter.status = { $in: ['review', 'pending', 'active'] };
+  if (query.view === 'review') filter.status = 'review';
   if (query.view === 'finished') filter.status = { $in: ['closed', 'expired', 'cancelled'] };
   if (['manual', 'auto'].includes(query.source)) filter.source = query.source;
+  if (query.visibility === 'staff') filter.visibility = 'staff';
+  if (query.visibility === 'public') filter.visibility = { $ne: 'staff' };
   if (query.symbol) filter.symbol = String(query.symbol).toUpperCase();
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));

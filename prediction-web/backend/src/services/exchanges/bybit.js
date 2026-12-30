@@ -4,7 +4,7 @@ import { getJson } from './http.js';
 
 // Bybit v5 linear (USDT) perpetuals, public endpoints only.
 const base = () => env.exchanges.bybit;
-const INTERVAL = { '1m': '1', '15m': '15', '1h': '60', '4h': '240' };
+const INTERVAL = { '1m': '1', '15m': '15', '30m': '30', '1h': '60', '4h': '240', '1d': 'D' };
 
 async function v5(path, params, ttl) {
   const r = await getJson(`${base()}${path}`, { category: 'linear', ...params }, ttl);

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { RESEARCH_COINS } from '../constants/crypto.js';
 
 const cryptoConfigSchema = new mongoose.Schema(
   {
@@ -9,6 +10,49 @@ const cryptoConfigSchema = new mongoose.Schema(
     styles: {
       swing: { enabled: { type: Boolean, default: true }, timeframes: { type: [String], default: () => ['1h', '4h'] } },
       day: { enabled: { type: Boolean, default: true }, timeframes: { type: [String], default: () => ['15m'] } },
+    },
+    // Automatic (strategy) signals, separate from what staff may post. On by default (the owner's
+    // choice); staff switch them off in the console. Even when on, only strategies approved after
+    // research and paper trading publish anything.
+    automatic: {
+      swing: { type: Boolean, default: true },
+      day: { type: Boolean, default: true },
+    },
+    // Strategies the automatic generator runs. mode: off | paper (staff-only signals, tracked like
+    // real ones) | live (customers, when the style's `automatic` switch is on). Only a superadmin
+    // may set live, and only once the paper record with these exact settings qualifies.
+    strategies: {
+      type: [{
+        _id: false,
+        id: { type: String, required: true },
+        timeframe: { type: String, enum: ['30m', '1h', '4h', '1d'], required: true },
+        params: { type: mongoose.Schema.Types.Mixed, default: {} },
+        mode: { type: String, enum: ['off', 'paper', 'live'], default: 'paper' },
+        maxHoldHours: { type: Number, default: 720, min: 1, max: 2160 },
+        // Set when staff published it live without it passing research and paper trading.
+        unverified: { type: mongoose.Schema.Types.Mixed, default: undefined }, // { reasons, by, at }
+      }],
+      // The two daily strategies closest to passing research (Dec 2026), on paper.
+      default: () => [
+        { id: 'trend_breakout', timeframe: '1d', params: { lookback: 55, atrMult: 2.5 }, mode: 'paper', maxHoldHours: 720 },
+        { id: 'time_momentum', timeframe: '1d', params: { lookback: 30, atrMult: 4 }, mode: 'paper', maxHoldHours: 720 },
+      ],
+    },
+    // Staff approve each live strategy signal before customers get it. On approval the levels are
+    // recalculated from the current price; unreviewed signals expire. Off: live signals publish at once.
+    approval: {
+      required: { type: Boolean, default: true },
+      expiryMinutes: { type: Number, default: 120, min: 5, max: 1440 },
+    },
+    autoRules: {
+      // Closed paper signals (same settings) and a positive average needed before going live.
+      minPaperTrades: { type: Number, default: 30, min: 1, max: 1000 },
+      // Coins the automatic strategies trade (Binance USDT perpetuals). Separate from the staff
+      // universe below; defaults to the researched coins.
+      coins: { type: [String], default: () => [...RESEARCH_COINS] }, // legacy: seeds Admin → Instruments once
+      instrumentsSeeded: { type: Boolean, default: false },
+      // 30m and 1h strategies are allowed only with this on (they lost money in research so far).
+      fastTimeframes: { type: Boolean, default: false },
     },
     coins: {
       top: { enabled: { type: Boolean, default: true }, n: { type: Number, default: 10, min: 1, max: 100 }, exchange: { type: String, default: 'binance' } },
@@ -29,6 +73,11 @@ const cryptoConfigSchema = new mongoose.Schema(
       maxEntryDistancePct: { type: Number, default: 15 }, // limit entries this far from price are refused
     },
     telegram: { enabled: { type: Boolean, default: true } },
+    // Paid data feeds. Keys live in backend/.env; these switches decide whether they're used.
+    dataSources: {
+      cryptoquant: { enabled: { type: Boolean, default: true } },
+      coinglass: { enabled: { type: Boolean, default: false } },
+    },
   },
   {
     timestamps: true,

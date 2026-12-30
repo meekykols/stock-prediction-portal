@@ -33,6 +33,15 @@ export function validateLevels({ side, entry, sl, tps }) {
   return null;
 }
 
+/**
+ * Take-profit prices at R multiples of the risk. Targets at or below zero (a short whose stop is
+ * very wide) can never be reached, so they're dropped and the position splits across the rest.
+ * Shared by the backtester and the live generator, so both trade the same levels.
+ */
+export function targetPrices({ side, entry, slDist, rs }) {
+  return rs.map((r) => entry + dirOf(side) * r * slDist).filter((p) => p > 0);
+}
+
 /** Reward-to-risk of each take-profit, e.g. [1.5, 3]. */
 export function rewardRisk({ side, entry, sl, tps }) {
   const risk = Math.abs(entry - sl);
@@ -51,19 +60,20 @@ function close(s, at, outcome, events) {
 }
 
 /**
- * Advance a signal through 1-minute candles ({t, o, h, l, c}, oldest first, already closed).
+ * Advance a signal through closed candles ({t, o, h, l, c}, oldest first): 1-minute candles live,
+ * the strategy's own timeframe in backtests (`barMs`).
  * Mutates and returns `s` plus the events that happened, for notifications.
  * State fields: status (pending|active|closed|expired|cancelled), stop, tpHit[], remaining,
  * realizedR, filledAt, lastCandleT.
  */
-export function advance(s, candles, { breakeven = true } = {}) {
+export function advance(s, candles, { breakeven = true, barMs = 60_000 } = {}) {
   const events = [];
   const d = dirOf(s.side);
   const share = 1 / s.tps.length;
   for (const k of candles) {
     if (s.lastCandleT != null && k.t <= s.lastCandleT) continue;
     s.lastCandleT = k.t;
-    const end = k.t + 60_000;
+    const end = k.t + barMs;
 
     if (s.status === 'pending') {
       if (s.expiresAt && k.t >= new Date(s.expiresAt).getTime()) {

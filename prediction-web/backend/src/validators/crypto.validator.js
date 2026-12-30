@@ -26,6 +26,7 @@ export const cryptoConfigRules = [
   body('paused.reason').optional({ values: 'null' }).isString().trim().isLength({ max: 200 }),
   body('paused.until').optional({ values: 'falsy' }).isISO8601().toDate(),
   ...['swing', 'day'].map((s) => body(`styles.${s}.enabled`).optional().isBoolean().toBoolean()),
+  ...['swing', 'day'].map((s) => body(`automatic.${s}`).optional().isBoolean().toBoolean()),
   body('coins.top.enabled').optional().isBoolean().toBoolean(),
   body('coins.top.n').optional().isInt({ min: 1, max: 100 }).toInt(),
   body('coins.top.exchange').optional().isIn(['binance', 'bybit']),
@@ -42,7 +43,24 @@ export const cryptoConfigRules = [
   ]),
   body('rules.maxEntryDistancePct').optional().isFloat({ min: 0.5, max: 50 }).toFloat(),
   body('telegram.enabled').optional().isBoolean().toBoolean(),
+  body('approval.required').optional().isBoolean().toBoolean(),
+  body('approval.expiryMinutes').optional().isInt({ min: 5, max: 1440 }).toInt(),
+  body('dataSources.cryptoquant.enabled').optional().isBoolean().toBoolean(),
+  body('dataSources.coinglass.enabled').optional().isBoolean().toBoolean(),
 ];
 
 export const signalIdRules = [param('id').isMongoId()];
+export const reviewSignalRules = [
+  param('id').isMongoId(),
+  body('action').isIn(['approve', 'reject']).withMessage('Approve or reject'),
+  body('note').optional().isString().trim().isLength({ max: 300 }),
+];
+// Strategy ids, timeframes and settings are checked in autoSignals.service (they depend on the strategy).
+export const strategiesRules = [
+  body('strategies').optional().isArray({ max: 20 }).withMessage('Up to 20 strategies'),
+  body('strategies.*.mode').optional().isIn(['off', 'paper', 'live']).withMessage('Mode is off, paper or live'),
+  body('minPaperTrades').optional().isInt({ min: 1, max: 1000 }).toInt(),
+  body('fastTimeframes').optional().isBoolean().toBoolean(),
+  body('strategies.*.acknowledgeUnverified').optional().isBoolean().toBoolean(),
+];
 export const feedRules = [query('view').optional().isIn(['live', 'closed']), query('kind').optional().isIn(['manual', 'swing', 'day'])];

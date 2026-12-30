@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Pause, Play, RefreshCw, Save, Search, Send, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Activity, Bot, CircleCheck, CircleX, Database, FlaskConical, Pause, Play, Plus, RefreshCw, Save, Search, Send, Trash2, X } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Pagination from '../components/ui/Pagination';
 import { cryptoApi } from '../api/endpoints';
 import { errorMessage, fieldErrors } from '../api/client';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useAuth } from '../hooks/useAuth';
 import { formatDateTime, fullName } from '../utils/format';
 
 const KIND = { manual: 'Staff', swing: 'Swing', day: 'Day trade' };
-const STATUS_BADGE = { pending: 'badge-ghost', active: 'badge-info', closed: 'badge-success', expired: 'badge-ghost', cancelled: 'badge-ghost' };
+const STATUS_BADGE = { review: 'badge-warning', pending: 'badge-ghost', active: 'badge-info', closed: 'badge-success', expired: 'badge-ghost', cancelled: 'badge-ghost' };
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const price = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 8 }));
 const r = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}R`);
@@ -134,9 +136,10 @@ function Settings({ onSaved }) {
   const [c, setC] = useState(null);
   const [plans, setPlans] = useState([]);
   const [tg, setTg] = useState(false);
+  const [sources, setSources] = useState(null);
   const [coin, setCoin] = useState('');
   const [saving, setSaving] = useState(false);
-  useEffect(() => { cryptoApi.config().then((d) => { setC(d.config); setPlans(d.plans); setTg(d.telegramConfigured); }).catch((e) => toast.error(errorMessage(e))); }, []);
+  useEffect(() => { cryptoApi.config().then((d) => { setC(d.config); setPlans(d.plans); setTg(d.telegramConfigured); setSources(d.dataSources); }).catch((e) => toast.error(errorMessage(e))); }, []);
   if (!c) return <div className="skeleton h-72 rounded-box" />;
   const upd = (path, value) => setC((prev) => {
     const next = structuredClone(prev);
@@ -148,7 +151,7 @@ function Settings({ onSaved }) {
   const save = async (patch) => {
     setSaving(true);
     try {
-      const body = patch || { enabled: c.enabled, paused: c.paused, styles: c.styles, coins: c.coins, exchanges: c.exchanges, plans: c.plans, rules: c.rules, telegram: c.telegram };
+      const body = patch || { enabled: c.enabled, paused: c.paused, styles: c.styles, automatic: c.automatic, coins: c.coins, exchanges: c.exchanges, plans: c.plans, rules: c.rules, telegram: c.telegram, dataSources: c.dataSources, approval: c.approval };
       const res = await cryptoApi.saveConfig(body);
       setC(res.data); toast.success(res.message); onSaved(res.data);
     } catch (e) { toast.error(Object.values(fieldErrors(e))[0] || errorMessage(e)); } finally { setSaving(false); }
@@ -179,8 +182,22 @@ function Settings({ onSaved }) {
         <div className="glass-card space-y-3 p-5">
           <h3 className="font-semibold">Trading styles & exchanges</h3>
           <Toggle path="enabled" label="Crypto signals on" />
-          <Toggle path="styles.swing.enabled" label="Swing (1h / 4h)" />
+          <Toggle path="styles.swing.enabled" label="Swing (1h / 4h / daily)" />
           <Toggle path="styles.day.enabled" label="Day trading (15m)" />
+          <div className="space-y-2 rounded-box bg-base-content/5 p-3">
+            <p className="text-xs font-medium text-base-content/70">Automatic signals (strategies)</p>
+            <Toggle path="automatic.swing" label="Automatic swing signals" />
+            <Toggle path="automatic.day" label="Automatic day-trading signals" />
+            {c.automatic?.day && <p className="text-xs text-warning">Every day-trading strategy lost money after costs in research. Only switch this on for a strategy that has since passed.</p>}
+            <Toggle path="approval.required" label="Staff approve live strategy signals" />
+            {(c.approval?.required ?? true) && (
+              <label className="flex items-center justify-between gap-3 text-sm">Expire unapproved after
+                <span className="flex items-center gap-1"><input type="number" min={5} max={1440} className="input input-xs w-20" value={c.approval?.expiryMinutes ?? 120} onChange={(e) => upd('approval.expiryMinutes', Number(e.target.value))} />min</span>
+              </label>
+            )}
+            <p className="text-xs text-base-content/50">{(c.approval?.required ?? true) ? 'Live strategy signals wait under "Awaiting approval". On approval, entry, stop and targets are recalculated from the current price; if price has already passed the stop or first target, it can only be rejected.' : 'Live strategy signals publish the moment they fire.'} Paper signals and staff-posted signals never need approval.</p>
+            <p className="text-xs text-base-content/50">Staff can post signals of either style whatever these are set to. These switches only let <em>live</em> strategies reach customers; paper strategies keep running for staff either way (see Automatic strategies).</p>
+          </div>
           <Toggle path="exchanges.binance" label="Binance Futures" />
           <Toggle path="exchanges.bybit" label="Bybit Futures" />
           <Toggle path="telegram.enabled" label="Telegram alerts" />
@@ -222,6 +239,25 @@ function Settings({ onSaved }) {
         </div>
       </div>
 
+      <div className="glass-card space-y-3 p-5">
+        <h3 className="flex items-center gap-2 font-semibold"><Database className="size-4" />Data sources</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            ['cryptoquant', 'CryptoQuant', 'CRYPTOQUANT_API_KEY', 'Daily BTC/ETH liquidations, open interest, funding, taker flow and Coinbase premium, stored every day to build history.'],
+            ['coinglass', 'CoinGlass', 'COINGLASS_API_KEY', 'Liquidations, open interest and long/short data across exchanges. Connected once a key is added.'],
+          ].map(([k, name, envName, desc]) => (
+            <div key={k} className="space-y-1.5 rounded-box bg-base-content/5 p-3">
+              <Toggle path={`dataSources.${k}.enabled`} label={name} />
+              <p className="text-xs text-base-content/60">{desc}</p>
+              <p className={`text-xs ${sources?.[k]?.keyConfigured ? 'text-success' : 'text-warning'}`}>
+                {sources?.[k]?.keyConfigured ? 'API key found' : `No key: add ${envName} to backend/.env and restart`}
+                {k === 'coinglass' && sources?.coinglass?.keyConfigured && !sources.coinglass.integrated ? ' · integration pending' : ''}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="glass-card grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-5">
         <label className="form-control text-sm"><span className="mb-1">Fee per side (%)</span><input type="number" step="0.01" min={0} max={1} className="input input-sm" value={+(c.rules.feePct * 100).toFixed(4)} onChange={(e) => upd('rules.feePct', Number(e.target.value) / 100)} /></label>
         <label className="form-control text-sm"><span className="mb-1">Limit expiry, swing / day (h)</span>
@@ -232,6 +268,277 @@ function Settings({ onSaved }) {
         <div className="flex flex-col justify-end gap-2"><Toggle path="rules.breakeven" label="Stop to entry after TP1" /></div>
       </div>
       <div className="flex justify-end"><button type="button" className="btn btn-primary btn-sm" onClick={() => save()} disabled={saving}><Save className="size-4" />Save settings</button></div>
+    </div>
+  );
+}
+
+const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
+
+const compact = (v) => (v == null ? '—' : Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(v));
+
+function MarketData() {
+  const [asset, setAsset] = useState('btc');
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => cryptoApi.marketData(asset).then(setData).catch(() => setData({ series: [] })), [asset]);
+  useEffect(() => { load(); }, [load]);
+  const collect = async () => {
+    setBusy(true);
+    try { const r = await cryptoApi.collectMarketData(); toast.success(r.message); load(); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const rows = (data?.series || []).map((d) => ({
+    ...d,
+    longLiq: d['liquidations.long_liquidations_usd'], shortLiq: d['liquidations.short_liquidations_usd'],
+    funding: d['funding-rates.funding_rates'], oi: d['open-interest.open_interest'],
+    takerRatio: d['taker-buy-sell-stats.taker_buy_sell_ratio'], premium: d['coinbase-premium-index.coinbase_premium_index'],
+  }));
+  const chart = (title, children, height = 180) => (
+    <div className="glass-card p-4">
+      <p className="mb-2 text-sm font-medium">{title}</p>
+      <ResponsiveContainer width="100%" height={height}>{children}</ResponsiveContainer>
+    </div>
+  );
+  const axis = { fontSize: 10 };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" className="tabs tabs-box">
+          {['btc', 'eth'].map((a) => <button key={a} type="button" role="tab" aria-selected={asset === a} className={`tab ${asset === a ? 'tab-active' : ''}`} onClick={() => setAsset(a)}>{a.toUpperCase()}</button>)}
+        </div>
+        <div className="flex items-center gap-3 text-xs text-base-content/60">
+          {data?.lastRun && <span>Last collected {formatDateTime(data.lastRun.finishedAt || data.lastRun.startedAt)} · {data.lastRun.note}</span>}
+          <button type="button" className="btn btn-ghost btn-sm border-base-content/10" onClick={collect} disabled={busy}>{busy ? <span className="loading loading-spinner loading-xs" /> : <RefreshCw className="size-4" />}Collect now</button>
+        </div>
+      </div>
+      {!rows.length ? <div className="glass-card p-5 text-sm text-base-content/60">No market data yet. Press &quot;Collect now&quot; (needs CRYPTOQUANT_API_KEY and the CryptoQuant switch on).</div> : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {chart('Liquidations (USD): longs vs shorts', (
+            <BarChart data={rows}><CartesianGrid strokeOpacity={0.1} vertical={false} /><XAxis dataKey="date" tick={axis} minTickGap={30} /><YAxis tickFormatter={compact} tick={axis} width={48} />
+              <Tooltip formatter={(v) => compact(v)} /><Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="longLiq" name="Longs liquidated" fill="#f87171" /><Bar dataKey="shortLiq" name="Shorts liquidated" fill="#4ade80" /></BarChart>
+          ))}
+          {chart('Funding rate (average, all exchanges)', (
+            <LineChart data={rows}><CartesianGrid strokeOpacity={0.1} vertical={false} /><XAxis dataKey="date" tick={axis} minTickGap={30} /><YAxis tick={axis} width={48} tickFormatter={(v) => `${(v * 100).toFixed(3)}%`} />
+              <Tooltip formatter={(v) => `${(v * 100).toFixed(4)}%`} /><ReferenceLine y={0} stroke="#888" strokeDasharray="3 3" /><Line dataKey="funding" name="Funding" stroke="#a78bfa" dot={false} /></LineChart>
+          ))}
+          {chart('Open interest (USD)', (
+            <LineChart data={rows}><CartesianGrid strokeOpacity={0.1} vertical={false} /><XAxis dataKey="date" tick={axis} minTickGap={30} /><YAxis tickFormatter={compact} tick={axis} width={48} domain={['auto', 'auto']} />
+              <Tooltip formatter={(v) => compact(v)} /><Line dataKey="oi" name="Open interest" stroke="#38bdf8" dot={false} /></LineChart>
+          ))}
+          {chart(asset === 'btc' ? 'Taker buy/sell ratio and Coinbase premium' : 'Taker buy/sell ratio', (
+            <LineChart data={rows}><CartesianGrid strokeOpacity={0.1} vertical={false} /><XAxis dataKey="date" tick={axis} minTickGap={30} /><YAxis yAxisId="r" tick={axis} width={40} domain={['auto', 'auto']} />
+              {asset === 'btc' && <YAxis yAxisId="p" orientation="right" tick={axis} width={48} tickFormatter={(v) => `${v.toFixed(2)}%`} />}
+              <Tooltip /><Legend wrapperStyle={{ fontSize: 11 }} /><ReferenceLine yAxisId="r" y={1} stroke="#888" strokeDasharray="3 3" />
+              <Line yAxisId="r" dataKey="takerRatio" name="Taker buy/sell" stroke="#fbbf24" dot={false} />
+              {asset === 'btc' && <Line yAxisId="p" dataKey="premium" name="Coinbase premium %" stroke="#4ade80" dot={false} />}</LineChart>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-base-content/50">
+        Source: CryptoQuant (daily). The current plan serves the last 30 days; a daily job stores each day so history grows {data?.firstDate ? `(kept since ${data.firstDate})` : ''}.
+        For staff analysis. CryptoQuant&apos;s non-Premium licences are personal, so check their terms before showing this data to customers.
+      </p>
+    </div>
+  );
+}
+
+const MODE_BADGE = { off: 'badge-ghost', paper: 'badge-info', live: 'badge-success' };
+const recordText = (rec) => (rec?.n ? `${rec.n} closed · ${Math.round(rec.winRate * 100)}% in profit · avg ${r(rec.avgR)} · total ${r(rec.totalR)}` : 'No closed signals yet');
+
+function Strategies({ onRun }) {
+  const { user } = useAuth();
+  const superadmin = user?.role === 'superadmin';
+  const [data, setData] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [min, setMin] = useState(30);
+  const [fast, setFast] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => cryptoApi.strategies().then((d) => {
+    setData(d);
+    setRows(d.strategies.map(({ id, timeframe, params, mode, maxHoldHours }) => ({ id, timeframe, params, mode, maxHoldHours })));
+    setMin(d.minPaperTrades);
+    setFast(d.fastTimeframes);
+  }).catch((e) => toast.error(errorMessage(e))), []);
+  useEffect(() => { load(); }, [load]);
+  if (!data) return <div className="skeleton h-32 rounded-box" />;
+
+  const avail = Object.fromEntries(data.available.map((a) => [a.id, a]));
+  const setRow = (i, patch) => setRows(rows.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const add = () => { const a = data.available[0]; setRows([...rows, { id: a.id, timeframe: a.timeframes.at(-1), params: { ...a.defaults }, mode: 'paper', maxHoldHours: 720 }]); };
+  // Going live without passing the tests needs an explicit confirmation per strategy.
+  const save = async (list = rows) => {
+    setBusy(true);
+    try {
+      const res = await cryptoApi.saveStrategies({ strategies: list, fastTimeframes: fast, ...(superadmin && { minPaperTrades: min }) });
+      toast.success(res.message); await load();
+    } catch (e) {
+      const d = e?.response?.data;
+      if (d?.code === 'unverified_needs_ack') {
+        const ok = window.confirm(`WARNING: this strategy has not passed the tests.\n\n- ${(d.errors?.reasons || []).join('\n- ')}\n\nCustomers may lose money following it. Its signals will be labelled "Unverified strategy" in the app and on Telegram, and your name is recorded as the person who published it.\n\nPublish it to customers anyway?`);
+        if (ok) {
+          const key = d.errors?.strategy;
+          const k = (s) => `${s.id}@${s.timeframe}@${JSON.stringify(Object.fromEntries(Object.entries(s.params).sort(([a], [b]) => a.localeCompare(b))))}`;
+          setBusy(false);
+          return save(list.map((s) => (k(s) === key ? { ...s, acknowledgeUnverified: true } : s)));
+        }
+      } else toast.error(errorMessage(e));
+    } finally { setBusy(false); }
+    return undefined;
+  };
+  const runNow = async () => {
+    setBusy(true);
+    try { const res = await cryptoApi.runStrategies(); toast.success(res.message); onRun?.(); await load(); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const saved = (i) => data.strategies[i];
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-base-content/70">
+        Strategies run on Binance candles as each candle closes, with the same code as the research. <strong>Paper</strong> signals are tracked like real ones but only staff see them: no customer feed, no Telegram, not in the public record.
+        A strategy is <strong>verified</strong> when it passed the latest research run with these exact settings and has {data.minPaperTrades} closed paper signals with a positive average. Staff may still set an unverified strategy <strong>live</strong> after confirming a warning: its signals are labelled &ldquo;Unverified strategy&rdquo; for customers. Live signals reach customers when that style&apos;s automatic switch is on in Settings (and after approval, if required).
+        Changing a strategy&apos;s settings starts a new paper record.
+      </p>
+      <div className="glass-card overflow-x-auto">
+        <table className="table table-sm">
+          <thead><tr><th>Strategy</th><th>TF</th><th>Settings</th><th>Max hold</th><th>Mode</th><th>Paper record</th><th>Live record</th><th /></tr></thead>
+          <tbody>
+            {rows.map((s, i) => {
+              const a = avail[s.id];
+              const rec = saved(i)?.id === s.id && saved(i)?.timeframe === s.timeframe && JSON.stringify(saved(i)?.params) === JSON.stringify(s.params) ? saved(i) : null;
+              return (
+                <tr key={i}>
+                  <td className="min-w-48">
+                    <select className="select select-sm" value={s.id} onChange={(e) => { const n = avail[e.target.value]; setRow(i, { id: n.id, timeframe: n.timeframes.at(-1), params: { ...n.defaults } }); }}>
+                      {data.available.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                    <p className="mt-1 max-w-72 text-xs text-base-content/50">{a?.description}</p>
+                  </td>
+                  <td><select className="select select-sm w-20" value={s.timeframe} onChange={(e) => setRow(i, { timeframe: e.target.value })}>{a?.timeframes.map((tf) => <option key={tf} disabled={['30m', '1h'].includes(tf) && !fast}>{tf}</option>)}</select></td>
+                  <td className="space-y-1">{Object.keys(a?.defaults || {}).map((k) => (
+                    <label key={k} className="flex items-center justify-between gap-2 text-xs">{k}<input type="number" step="any" min={0} className="input input-xs w-20" value={s.params[k] ?? ''} onChange={(e) => setRow(i, { params: { ...s.params, [k]: Number(e.target.value) } })} /></label>
+                  ))}</td>
+                  <td><span className="flex items-center gap-1 text-xs"><input type="number" min={1} max={2160} className="input input-xs w-16" value={s.maxHoldHours} onChange={(e) => setRow(i, { maxHoldHours: Number(e.target.value) })} />h</span></td>
+                  <td>
+                    <select className="select select-sm w-24" value={s.mode} onChange={(e) => setRow(i, { mode: e.target.value })}>
+                      <option value="off">Off</option><option value="paper">Paper</option>
+                      <option value="live">Live{rec && !rec.verification?.ok ? ' (unverified)' : ''}</option>
+                    </select>
+                    {rec && <span className={`badge badge-xs badge-soft mt-1 block w-fit ${MODE_BADGE[rec.mode]}`}>saved: {rec.mode}</span>}
+                    {rec?.unverified && rec.mode === 'live' && <span className="badge badge-xs badge-warning mt-1 block w-fit" title={rec.unverified.reasons?.join('; ')}>unverified</span>}
+                  </td>
+                  <td className="text-xs">{rec ? <>{recordText(rec.paper)}{rec.paper?.open ? <span className="block text-base-content/50">{rec.paper.open} open</span> : null}{rec.verification?.ok
+                    ? <span className="block text-success">Verified: passed research and paper trading</span>
+                    : <span className="block text-warning" title={rec.verification?.reasons?.join('; ')}>Not verified: {rec.verification?.reasons?.join('; ')}</span>}</> : <span className="text-base-content/50">Save to start a record</span>}</td>
+                  <td className="text-xs">{rec?.live ? recordText(rec.live) : '—'}</td>
+                  <td><button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => setRows(rows.filter((_, k) => k !== i))} aria-label="Remove"><Trash2 className="size-4" /></button></td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={8} className="text-base-content/50">No strategies. Add one to start paper trading.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="glass-card space-y-2 p-4">
+        <p className="text-sm"><span className="font-medium">Coins traded:</span> <span className="font-mono text-xs">{data.coins.map((c) => c.replace('USDT', '')).join(', ') || 'none'}</span></p>
+        <p className="text-xs text-base-content/50">
+          Managed under <Link to="/instruments" className="link">Instruments</Link> (needs the Instruments permission).{' '}
+          {data.coins.join(',') === [...data.researchCoins].sort().join(',') || [...data.coins].sort().join(',') === [...data.researchCoins].sort().join(',') ? 'These are the 10 researched coins.' : 'Differs from the 10 researched coins: paper results test a different set than the research did.'}
+        </p>
+        <label className="label cursor-pointer justify-start gap-3 text-sm">
+          <input type="checkbox" className="toggle toggle-sm toggle-warning" checked={fast} onChange={(e) => setFast(e.target.checked)} />
+          Allow faster timeframes (30m / 1h)
+        </label>
+        {fast && <p className="text-xs text-warning">Every strategy on timeframes under 4 hours lost money after fees in research so far. Use these for paper trading first. Save to apply.</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-ghost btn-sm border-base-content/10" onClick={add}><Plus className="size-4" />Add strategy</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => save()} disabled={busy}><Save className="size-4" />Save strategies</button>
+        <button type="button" className="btn btn-ghost btn-sm border-base-content/10" onClick={runNow} disabled={busy} title="Evaluate the last closed candle now (no duplicates: one signal per candle)"><Play className="size-4" />Run now</button>
+        {superadmin && <label className="ml-auto flex items-center gap-2 text-sm">Paper signals needed to go live<input type="number" min={1} max={1000} className="input input-sm w-20" value={min} onChange={(e) => setMin(Number(e.target.value))} /></label>}
+      </div>
+      {data.lastRun && <p className="text-xs text-base-content/50">Last run {formatDateTime(data.lastRun.startedAt)} ({data.lastRun.trigger}): {data.lastRun.note || data.lastRun.status}{data.lastRun.errors?.length ? ` · ${data.lastRun.errors.length} issue(s): ${data.lastRun.errors.slice(0, 3).join('; ')}` : ''}</p>}
+    </div>
+  );
+}
+
+function Research() {
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = useCallback((id) => cryptoApi.research(id).then(setData).catch(() => setData({ report: null, history: [] })), []);
+  useEffect(() => { load(); }, [load]);
+  if (!data) return <div className="skeleton h-40 rounded-box" />;
+  const { report, history } = data;
+  if (!report) {
+    return (
+      <div className="glass-card p-5 text-sm text-base-content/70">
+        No research has been run yet. On the server, run <code className="font-mono">npm run research</code> in the backend folder (it downloads history from Binance the first time).
+      </div>
+    );
+  }
+  const s = report.settings;
+  return (
+    <div className="space-y-3">
+      {report.note && <p className="text-sm font-medium">{report.note}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-base-content/70">
+        <p>{s.fixedParams && <>Fixed settings (no selection): {Object.entries(s.fixedParams).map(([k, v]) => `${k} ${v}`).join(', ')} · </>}
+          {s.coins.length} coins · settings chosen on {s.from} to {s.split}, judged on {s.split} to {s.holdout || s.to.slice(0, 10)} (unseen)
+          {s.holdout && <> · holdout {s.holdout} to {s.to.slice(0, 10)}</>} ·
+          costs {(s.costs.feePct + s.costs.slippagePct) * 100}% per side plus funding · {s.randomRuns} random-entry runs{s.tests ? ` · ${s.tests} tests` : ''}
+        </p>
+        {history.length > 1 && (
+          <select className="select select-sm w-auto" value={report.id} onChange={(e) => load(e.target.value)} aria-label="Report">
+            {history.map((h) => <option key={h.id} value={h.id}>{formatDateTime(h.createdAt)} · {h.passed?.length || 0} passed</option>)}
+          </select>
+        )}
+      </div>
+      <div className="glass-card overflow-x-auto">
+        <table className="table table-sm">
+          <thead><tr><th>Strategy</th><th>TF</th><th className="text-right">Trades</th><th className="text-right">In profit</th><th className="text-right">Avg</th><th className="text-right">Profit factor</th><th className="text-right">Total</th><th className="text-right">Worst run</th><th className="text-right">Beats random</th><th className="text-right">Coins +</th><th>Verdict</th></tr></thead>
+          <tbody>
+            {report.results.map((r) => {
+              const key = `${r.strategy}@${r.timeframe}`;
+              return [
+                <tr key={key} className="cursor-pointer hover:bg-base-content/5" onClick={() => setOpen(open === key ? null : key)}>
+                  <td><p className="font-medium">{r.name}</p><p className="text-xs text-base-content/50">{Object.entries(r.params).map(([k, v]) => `${k} ${v}`).join(' · ')}</p></td>
+                  <td>{r.timeframe}</td>
+                  <td className="text-right font-mono">{r.oos.n}</td>
+                  <td className="text-right font-mono">{pct(r.oos.winRate)}</td>
+                  <td className={`text-right font-mono ${r.oos.avgR > 0 ? 'text-success' : 'text-error'}`}>{r.oos.avgR ?? '—'}R</td>
+                  <td className="text-right font-mono">{r.oos.profitFactor ?? '—'}</td>
+                  <td className={`text-right font-mono ${r.oos.totalR > 0 ? 'text-success' : 'text-error'}`}>{r.oos.totalR}R</td>
+                  <td className="text-right font-mono">−{r.oos.maxDrawdownR}R</td>
+                  <td className="text-right font-mono">{r.random.percentile}%</td>
+                  <td className="text-right font-mono">{pct(r.coinsPositive)}</td>
+                  <td>{r.verdict.pass && r.verdict.provisional
+                    ? <span className="badge badge-warning badge-soft gap-1 whitespace-nowrap" title="Passed every gate; waiting for enough holdout trades to confirm"><CircleCheck className="size-3.5" />Pass · holdout pending</span>
+                    : r.verdict.pass
+                    ? <span className="badge badge-success badge-soft gap-1"><CircleCheck className="size-3.5" />Pass</span>
+                    : <span className="badge badge-error badge-soft gap-1"><CircleX className="size-3.5" />Fail</span>}</td>
+                </tr>,
+                open === key && (
+                  <tr key={`${key}-x`}><td colSpan={11} className="bg-base-content/[0.03] text-xs">
+                    <p className="mb-2 text-base-content/70">{r.description} Targets {r.tps.join('R / ')}R.</p>
+                    {r.verdict.reasons?.length > 0 && <ul className={`mb-2 list-disc pl-5 ${r.verdict.pass ? 'text-warning' : 'text-error/90'}`}>{r.verdict.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+                    {r.informed && <p className="mb-1 text-warning">Built after seeing earlier unseen-period results, so it must also pass the holdout.</p>}
+                    {r.holdout && <p className="mb-1 font-medium">Holdout ({s.holdout} onwards): {r.holdout.n} trades, avg {r.holdout.avgR ?? '—'}R, total {r.holdout.totalR}R.</p>}
+                    <p className="mb-1 font-medium">Years used to choose settings: {r.is.n} trades, avg {r.is.avgR}R, total {r.is.totalR}R. Random entries: median {r.random.median}R, best 5% above {r.random.p95}R.</p>
+                    <p className="mb-1 font-medium">Every setting on unseen data (a strategy that only works with one setting is fragile):</p>
+                    <ul className="mb-2 pl-5">{r.grid.map((g) => <li key={JSON.stringify(g.params)} className="font-mono">{Object.entries(g.params).map(([k, v]) => `${k}=${v}`).join(', ')}: {g.oos.n} trades, avg {g.oos.avgR}R, total {g.oos.totalR}R</li>)}</ul>
+                    <p className="mb-1 font-medium">By coin (unseen period):</p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono">{Object.entries(r.oosByCoin).map(([c, m]) => <span key={c} className={m.totalR > 0 ? 'text-success' : m.totalR < 0 ? 'text-error' : ''}>{c.replace('USDT', '')} {m.n ? `${m.totalR}R/${m.n}` : '—'}</span>)}</div>
+                  </td></tr>
+                ),
+              ];
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-base-content/50">
+        Pass means every gate on unseen data: at least {s.gates.minTrades} trades, average ≥ {s.gates.minAvgR}R after costs, profit factor ≥ {s.gates.minProfitFactor},
+        beats {s.gates.minRandomPercentile}% of random-entry runs in the same long/short mix{s.tests ? ` (raised for the ${s.tests} tests in this run)` : ''}, profitable on ≥ {s.gates.minCoinsPositive * 100}% of coins, and profitable on the earlier years too.
+        {s.holdout && ` Strategies that pass are then scored once on the holdout, data no earlier decision has seen: losing money there fails them; with fewer than ${s.holdoutGates?.minTrades ?? 20} trades the pass is provisional.`}
+        Passing strategies go to paper trading next, never straight to customers.
+      </p>
     </div>
   );
 }
@@ -255,6 +562,10 @@ export default function CryptoSignals() {
     if (!window.confirm(msg)) return;
     try { const res = await cryptoApi.cancel(s.id); toast.success(res.message); refresh(); } catch (e) { toast.error(errorMessage(e)); }
   };
+  const review = async (s, action) => {
+    if (action === 'approve' && !window.confirm(`Publish ${s.side.toUpperCase()} ${s.symbol} to customers? Entry, stop and targets are recalculated from the current price.`)) return;
+    try { const res = await cryptoApi.review(s.id, { action }); toast.success(res.message); refresh(); } catch (e) { toast.error(errorMessage(e)); refresh(); }
+  };
   const trackNow = async () => { try { const res = await cryptoApi.track(); toast.success(res.message); refresh(); } catch (e) { toast.error(errorMessage(e)); } };
   const o = stats?.last30?.overall;
 
@@ -267,7 +578,7 @@ export default function CryptoSignals() {
 
       <div className="mb-3 mt-10 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="tabs tabs-box">
-          {[['open', 'Open'], ['finished', 'Finished']].map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={filters.view === v} className={`tab ${filters.view === v ? 'tab-active' : ''}`} onClick={() => setFilters({ view: v, page: 1 })}>{l}</button>)}
+          {[['review', 'Awaiting approval'], ['open', 'Open'], ['finished', 'Finished']].map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={filters.view === v} className={`tab ${filters.view === v ? 'tab-active' : ''}`} onClick={() => setFilters({ view: v, page: 1 })}>{l}</button>)}
         </div>
         {o?.n > 0 && <p className="text-sm text-base-content/70">30 days: {o.n} closed · {Math.round(o.winRate * 100)}% in profit · avg {r(o.avgR)} · total {r(o.totalR)}</p>}
       </div>
@@ -280,14 +591,20 @@ export default function CryptoSignals() {
                 <tr key={s.id}>
                   <td className="whitespace-nowrap text-xs">{formatDateTime(s.createdAt)}</td>
                   <td className="whitespace-nowrap"><span className={`font-semibold ${s.side === 'long' ? 'text-success' : 'text-error'}`}>{s.side.toUpperCase()}</span> <span className="font-mono">{s.symbol}</span><span className="block text-xs text-base-content/50">{s.exchange} · {s.timeframe}</span></td>
-                  <td className="text-xs">{KIND[kindOf(s)]}</td>
+                  <td className="text-xs">{KIND[kindOf(s)]}{s.visibility === 'staff' && <span className="badge badge-xs badge-info badge-soft ml-1" title="Paper trading: staff only, not sent to customers">Paper</span>}{s.note && s.source === 'auto' && <span className="block text-base-content/50">{s.note.replace(' (paper)', '')}</span>}{s.news && <span className="block text-base-content/50" title={s.news.headlines?.map((h) => `${h.direction}: ${h.title}`).join('\n') || 'No strong news either way when it fired'}>News: {s.news.supporting ? `${s.news.supporting} supporting` : 'none strong'}</span>}</td>
                   <td className="text-right font-mono text-xs">{price(s.entry)}<span className="block text-base-content/50">{s.entryType}</span></td>
                   <td className="text-right font-mono text-xs">{price(s.stop ?? s.sl)}</td>
                   <td className="text-right font-mono text-xs">{s.tps.map((tp, i) => <span key={tp} className={`block ${s.tpHit?.[i] ? 'text-success' : ''}`}>{price(tp)}{s.tpHit?.[i] ? ' ✓' : ''}</span>)}</td>
-                  <td><span className={`badge badge-sm badge-soft ${STATUS_BADGE[s.status]}`}>{s.status}{s.outcome && s.status === 'closed' ? ` · ${s.outcome}` : ''}</span></td>
+                  <td><span className={`badge badge-sm badge-soft ${STATUS_BADGE[s.status]}`}>{s.status === 'review' ? 'awaiting approval' : s.status}{s.outcome && ['closed', 'expired', 'cancelled'].includes(s.status) && s.outcome !== s.status ? ` · ${s.outcome.replace('_', ' ')}` : ''}</span>{s.status === 'review' && <span className="block text-xs text-base-content/50">proposed {formatDateTime(s.createdAt)}</span>}</td>
                   <td className={`text-right font-mono ${s.resultR > 0 ? 'text-success' : s.resultR < 0 ? 'text-error' : ''}`}>{r(s.resultR)}</td>
                   <td className="whitespace-nowrap text-xs">{s.createdBy ? fullName(s.createdBy) : 'Strategy'}</td>
-                  <td>{['pending', 'active'].includes(s.status) && <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => cancel(s)}>{s.status === 'pending' ? 'Cancel' : 'Close now'}</button>}</td>
+                  <td className="whitespace-nowrap">
+                    {['pending', 'active'].includes(s.status) && <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => cancel(s)}>{s.status === 'pending' ? 'Cancel' : 'Close now'}</button>}
+                    {s.status === 'review' && <>
+                      <button type="button" className="btn btn-success btn-xs" onClick={() => review(s, 'approve')}>Approve</button>
+                      <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => review(s, 'reject')}>Reject</button>
+                    </>}
+                  </td>
                 </tr>
               ))}</tbody>
             </table>
@@ -314,6 +631,15 @@ export default function CryptoSignals() {
           </div>
         </div>
       )}
+
+      <h2 className="mb-3 mt-10 flex items-center gap-2 font-semibold"><Bot className="size-5" />Automatic strategies</h2>
+      <Strategies onRun={refresh} />
+
+      <h2 className="mb-3 mt-10 flex items-center gap-2 font-semibold"><Activity className="size-5" />Market data</h2>
+      <MarketData />
+
+      <h2 className="mb-3 mt-10 flex items-center gap-2 font-semibold"><FlaskConical className="size-5" />Strategy research</h2>
+      <Research />
 
       <h2 className="mb-3 mt-10 font-semibold">Settings</h2>
       <Settings onSaved={setConfig} />
