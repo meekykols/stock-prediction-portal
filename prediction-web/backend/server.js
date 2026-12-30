@@ -7,6 +7,19 @@ import { startScheduler } from './src/jobs/scheduler.js';
 import { closeRedis } from './src/config/redis.js';
 import { startTelegramWorker, stopTelegramQueue } from './src/services/telegramQueue.js';
 
+// Crashes: tell staff, then exit as Node would (the process manager restarts the server).
+async function crashed(kind, err) {
+  console.error(`[server] ${kind}:`, err);
+  try {
+    const { alertError } = await import('./src/services/staffAlerts.service.js');
+    await Promise.race([alertError(`Server crashed (${kind})`, err, { cooldownMinutes: 10 }), new Promise((r) => setTimeout(r, 3000))]);
+  } finally {
+    process.exit(1);
+  }
+}
+process.on('uncaughtException', (err) => crashed('uncaught exception', err));
+process.on('unhandledRejection', (err) => crashed('unhandled promise rejection', err));
+
 async function main() {
   await connectDB();
 

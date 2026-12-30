@@ -16,6 +16,8 @@ import * as contest from '../../controllers/admin/contest.controller.js';
 import * as crypto from '../../controllers/admin/crypto.controller.js';
 import * as instruments from '../../controllers/admin/instruments.controller.js';
 import * as news from '../../controllers/admin/news.controller.js';
+import * as alerts from '../../controllers/admin/alerts.controller.js';
+import { body } from 'express-validator';
 import { newsConfigRules, newsListRules } from '../../validators/news.validator.js';
 import { createInstrumentRules, instrumentIdRules, listInstrumentsRules, updateInstrumentRules } from '../../validators/instruments.validator.js';
 import { createSignalRules, cryptoConfigRules, marketRules, reviewSignalRules, signalIdRules, strategiesRules } from '../../validators/crypto.validator.js';
@@ -150,6 +152,15 @@ router.get('/news', newsPerm, validate(newsListRules), news.list);
 router.put('/news/config', newsPerm, validate(newsConfigRules), news.saveConfig);
 router.post('/news/run', newsPerm, news.runNow);
 router.post('/news/retry', newsPerm, news.retry);
+
+// Staff alerts (Telegram) and approval counts for the menu
+const settingsPerm = requirePermission(P.SETTINGS_MANAGE);
+router.get('/alerts', settingsPerm, alerts.status);
+router.put('/alerts', settingsPerm, validate([body('errors.enabled').optional().isBoolean().toBoolean(), body('approvals.enabled').optional().isBoolean().toBoolean()]), alerts.save);
+router.post('/alerts/link-code', settingsPerm, alerts.linkCode);
+router.delete('/alerts/chat', settingsPerm, alerts.unlink);
+router.post('/alerts/test', settingsPerm, alerts.test);
+router.get('/approvals/pending', requireStaff, alerts.pending);
 router.get('/crypto/market-data', cryptoPerm, crypto.marketData);
 router.post('/crypto/market-data/collect', cryptoPerm, crypto.collectNow);
 

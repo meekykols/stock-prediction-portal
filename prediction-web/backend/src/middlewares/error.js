@@ -7,7 +7,7 @@ export function notFound(req, _res, next) {
 }
 
 // eslint-disable-next-line no-unused-vars
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
   let status = err.statusCode || 500;
   let message = err.message || 'Something went wrong';
   let details = err.details;
@@ -29,6 +29,13 @@ export function errorHandler(err, _req, res, _next) {
 
   if (status >= 500) {
     console.error(err);
+    // Upstream outages (ML service, exchanges) are reported as 502/503 ApiErrors and alerted
+    // by their jobs; unexpected crashes in a request are alerted here.
+    if (!(err instanceof ApiError) || status === 500) {
+      import('../services/staffAlerts.service.js')
+        .then(({ alertError }) => alertError(`Server error: ${req.method} ${req.baseUrl}${req.route?.path || req.path}`, err, { cooldownMinutes: 30 }))
+        .catch(() => {});
+    }
     if (env.isProd && !(err instanceof ApiError)) message = 'Something went wrong';
   }
 

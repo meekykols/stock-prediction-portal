@@ -34,6 +34,8 @@ export const env = {
     publicKey: process.env.PAYSTACK_PUBLIC_KEY || '',
     baseUrl: process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co',
   },
+  // Admin console URL, for links in staff alerts (optional).
+  adminUrl: (process.env.ADMIN_URL || '').trim().replace(/\/$/, ''),
   // Public URL of the customer site (Paystack redirects here after checkout).
   appUrl: (process.env.APP_URL || (process.env.CLIENT_URLS || 'http://localhost:5173').split(',')[0]).trim().replace(/\/$/, ''),
   mlService: {

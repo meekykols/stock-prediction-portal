@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { ExternalLink, LogOut, Menu, Moon, Sun, UserCog } from 'lucide-react';
@@ -10,6 +10,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { logout } from '../../store/authSlice';
 import { initials } from '../../utils/format';
 import RealtimeBridge from '../../realtime/RealtimeBridge';
+import { alertsApi } from '../../api/endpoints';
 
 const SITE_URL = import.meta.env.VITE_SITE_URL || 'http://localhost:5173';
 
@@ -18,7 +19,16 @@ export default function AdminLayout() {
   const theme = useTheme();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const badges = { chat: useSelector((s) => s.chat.unreadTotal) };
+  // Items waiting for this staff member's approval, refreshed every minute.
+  const [waiting, setWaiting] = useState({});
+  useEffect(() => {
+    let live = true;
+    const load = () => alertsApi.pending().then((d) => { if (live) setWaiting(d || {}); }).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => { live = false; clearInterval(t); };
+  }, []);
+  const badges = { chat: useSelector((s) => s.chat.unreadTotal), ...waiting };
 
   const nav = NAV_SECTIONS.map((section) => ({
     section,
@@ -72,7 +82,7 @@ export default function AdminLayout() {
                     <li key={path}>
                       <NavLink to={path} end={path === '/'} onClick={close} className={({ isActive }) => `rounded-field py-2 ${isActive ? 'bg-primary/15 font-medium text-primary' : 'text-base-content/75'}`}>
                         <Icon className="size-4" /> {label}
-                        {badge && badges[badge] > 0 && <span className="badge badge-primary badge-xs ml-auto">{badges[badge]}</span>}
+                        {badge && badges[badge] > 0 && <span className={`badge badge-xs ml-auto ${badge === 'chat' ? 'badge-primary' : 'badge-warning'}`} title={badge === 'chat' ? 'Unread messages' : 'Waiting for approval'}>{badges[badge]}</span>}
                       </NavLink>
                     </li>
                   ))}

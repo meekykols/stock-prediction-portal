@@ -26,6 +26,12 @@ export async function runJob(job, { trigger = 'schedule', triggeredBy } = {}, wo
     await run.save();
     running.delete(job);
   }
+  if (run.status === 'failed') {
+    // One alert per job per hour at most, so a stuck job can't flood the staff chat.
+    import('../services/staffAlerts.service.js')
+      .then(({ alertError }) => alertError(`Job failed: ${job}`, run.errors.slice(0, 3).join(' | ') || 'no details', { key: `job:${job}`, cooldownMinutes: 60 }))
+      .catch(() => {});
+  }
   await onFinish?.(run);
   console.log(`[jobs] ${job} ${run.status}: ${run.created} created, ${run.failed} failed`);
   return run;

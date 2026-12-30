@@ -5,6 +5,7 @@ import { mlService } from './ml.service.js';
 import { getCurrentEntitlement } from './subscription.service.js';
 import { emitTo, ROOMS } from '../socket/index.js';
 import { decided, initialApproval, isPublished, publishedFilter } from '../utils/approval.js';
+import { feedSignalsWaiting } from './staffAlerts.service.js';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
@@ -84,6 +85,7 @@ async function save(signal, required) {
 const announce = (job) => async (run) => {
   const config = await SignalConfig.getSingleton();
   if (run.created && !(config.approval?.required ?? true)) emitTo(ROOMS.premium, 'signals:new', { job, count: run.created, runDate: todayUtc() });
+  if (run.created) feedSignalsWaiting(todayUtc(), await Signal.countDocuments({ runDate: todayUtc(), 'approval.state': 'pending' })).catch(() => {});
 };
 
 const isWeekend = (d = new Date()) => [0, 6].includes(d.getUTCDay());

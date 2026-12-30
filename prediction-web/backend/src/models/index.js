@@ -28,3 +28,4 @@ export { Instrument, ASSET_CLASSES_TRADED } from './Instrument.js';
 export { NewsItem } from './NewsItem.js';
 export { NewsConfig, DEFAULT_FEEDS } from './NewsConfig.js';
 export { AiUsage } from './AiUsage.js';
+export { StaffAlertConfig } from './StaffAlertConfig.js';

@@ -235,6 +235,9 @@ export async function trackSignals() {
         run.errors.push(`${exId} ${symbol}: ${err.message}`);
       }
     }
+    if (run.errors.length) {
+      import('./staffAlerts.service.js').then(({ alertError }) => alertError('Crypto signal tracker', run.errors.slice(0, 3).join(' | '), { key: 'crypto-track', cooldownMinutes: 60 })).catch(() => {});
+    }
     if (run.created || run.errors.length) console.log(`[crypto] tracked ${open.length} open signal(s): ${run.created} finished${run.errors.length ? `; ${run.errors.join('; ')}` : ''}`);
     return { open: open.length, ...run };
   } finally {
