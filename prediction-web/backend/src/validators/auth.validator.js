@@ -14,6 +14,7 @@ export const registerRules = [
   newPassword('password'),
   body('phone').optional({ values: 'falsy' }).trim().isLength({ max: 30 }),
   body('country').optional({ values: 'falsy' }).trim().isLength({ max: 60 }),
+  body('acceptTerms').custom((v) => v === true || v === 'true').withMessage('Please accept the Terms of Service and Privacy Policy'),
 ];
 
 export const loginRules = [

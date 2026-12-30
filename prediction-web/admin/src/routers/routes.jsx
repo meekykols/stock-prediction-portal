@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import {
-  BarChart3, Bell, Bitcoin, CandlestickChart, Newspaper, CreditCard, FileClock, Flame, Inbox, LayoutDashboard, Medal, MessagesSquare, Package, Radio, Settings2, ShieldCheck, Sparkles, Ticket, Users,
+  BarChart3, Bell, Bitcoin, CandlestickChart, Newspaper, Scale, CreditCard, FileClock, Flame, Inbox, LayoutDashboard, Medal, MessagesSquare, Package, Radio, Settings2, ShieldCheck, Sparkles, Ticket, Users,
 } from 'lucide-react';
 import { P } from './permissions';
 
@@ -24,6 +24,7 @@ const CryptoPage = lazy(() => import('../pages/CryptoSignals'));
 const InstrumentsPage = lazy(() => import('../pages/Instruments'));
 const NewsPage = lazy(() => import('../pages/News'));
 const AlertsPage = lazy(() => import('../pages/Alerts'));
+const LegalPagesPage = lazy(() => import('../pages/LegalPages'));
 
 /**
  * One list drives the router, the sidebar and the permission checks.
@@ -48,6 +49,7 @@ export const ROUTES = [
   { path: '/messages', label: 'Messages', icon: Inbox, permission: P.MESSAGES_VIEW, element: <Messages />, section: 'Activity' },
   { path: '/staff', label: 'Staff', icon: ShieldCheck, permission: 'superadmin', element: <Staff />, section: 'System' },
   { path: '/alerts', label: 'Alerts', icon: Bell, permission: P.SETTINGS_MANAGE, element: <AlertsPage />, section: 'System' },
+  { path: '/legal', label: 'Legal pages', icon: Scale, permission: P.SETTINGS_MANAGE, element: <LegalPagesPage />, section: 'System' },
   { path: '/settings', label: 'Site settings', icon: Settings2, permission: P.SETTINGS_MANAGE, element: <SiteSettings />, section: 'System' },
   { path: '/account', label: 'My account', icon: FileClock, element: <Account /> },
 ];

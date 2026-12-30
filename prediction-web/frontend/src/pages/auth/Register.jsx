@@ -19,7 +19,7 @@ export default function Register() {
   const chosenPlan = params.get('plan');
   const loginLink = chosenPlan ? `/login?plan=${encodeURIComponent(chosenPlan)}` : '/login';
 
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', acceptTerms: false });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -54,7 +54,14 @@ export default function Register() {
         <FormField label={t('auth.email')} name="email" type="email" icon={Mail} value={form.email} onChange={onChange} error={errors.email} autoComplete="email" required />
         <FormField label={t('auth.phone')} name="phone" type="tel" icon={Phone} value={form.phone} onChange={onChange} error={errors.phone} autoComplete="tel" />
         <FormField label={t('auth.password')} name="password" type="password" icon={Lock} value={form.password} onChange={onChange} error={errors.password} hint="At least 8 characters with a letter and a number" autoComplete="new-password" required />
-        <button type="submit" className="btn btn-primary btn-block mt-6" disabled={submitting}>
+        <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
+          <input type="checkbox" name="acceptTerms" className="checkbox checkbox-primary checkbox-sm mt-0.5" checked={form.acceptTerms} onChange={(e) => setForm((f) => ({ ...f, acceptTerms: e.target.checked }))} required />
+          <span>
+            I am 18 or older and I agree to the <Link to="/legal/terms" target="_blank" className="link link-primary">Terms of Service</Link> and <Link to="/legal/privacy" target="_blank" className="link link-primary">Privacy Policy</Link>, and I have read the <Link to="/legal/risk" target="_blank" className="link link-primary">Risk Disclosure</Link>.
+          </span>
+        </label>
+        {errors.acceptTerms && <p className="text-sm text-error">{errors.acceptTerms}</p>}
+        <button type="submit" className="btn btn-primary btn-block mt-6" disabled={submitting || !form.acceptTerms}>
           {submitting ? <span className="loading loading-spinner loading-sm" /> : <Rocket className="size-4" />} {t('auth.signUp')}
         </button>
       </form>

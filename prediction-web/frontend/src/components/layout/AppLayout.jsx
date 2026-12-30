@@ -9,6 +9,7 @@ import Logo from '../ui/Logo';
 import ThemeToggle from '../ui/ThemeToggle';
 import PageLoader from '../ui/PageLoader';
 import AnnouncementBar from './AnnouncementBar';
+import LegalConsentBanner from '../legal/LegalConsentBanner';
 import ChatWidget from '../chat/ChatWidget';
 import RealtimeBridge from '../../realtime/RealtimeBridge';
 import { useAuth } from '../../hooks/useAuth';
@@ -88,6 +89,7 @@ export default function AppLayout() {
 
         <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10">
           <Suspense fallback={<PageLoader fullScreen={false} />}>
+            <LegalConsentBanner />
             <Outlet />
           </Suspense>
         </main>

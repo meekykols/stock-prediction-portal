@@ -75,3 +75,10 @@ export const cryptoApi = {
   telegramLink: () => unwrap(api.post('/telegram/link')),
   telegramUnlink: () => api.delete('/telegram').then((r) => r.data),
 };
+
+export const legalApi = {
+  list: () => unwrap(api.get('/legal')),
+  page: (slug) => unwrap(api.get(`/legal/${slug}`)),
+  status: () => unwrap(api.get('/legal/status')),
+  accept: () => unwrap(api.post('/legal/accept')),
+};

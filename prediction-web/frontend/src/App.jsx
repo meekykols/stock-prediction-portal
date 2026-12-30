@@ -20,6 +20,7 @@ const CryptoSignals = lazy(() => import('./pages/app/CryptoSignals'));
 const About = lazy(() => import('./pages/public/About'));
 const Contact = lazy(() => import('./pages/public/Contact'));
 const NotFound = lazy(() => import('./pages/public/NotFound'));
+const Legal = lazy(() => import('./pages/public/Legal'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const Overview = lazy(() => import('./pages/app/Overview'));
@@ -59,6 +60,9 @@ export default function App() {
             <Route path="pricing" element={<Pricing />} />
             <Route path="about" element={<About />} />
             <Route path="contact" element={<Contact />} />
+            <Route path="legal/:slug" element={<Legal />} />
+            <Route path="terms" element={<Navigate to="/legal/terms" replace />} />
+            <Route path="privacy" element={<Navigate to="/legal/privacy" replace />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 
