@@ -1,3 +1,4 @@
+import { recordAcceptance } from '../../services/legal.service.js';
 import * as authService from '../../services/auth.service.js';
 import { getCurrentEntitlement } from '../../services/subscription.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
@@ -23,6 +24,7 @@ export const { login, refresh, logout, me } = handlers;
 
 export const register = asyncHandler(async (req, res) => {
   const user = await authService.register(req.body);
+  await recordAcceptance(user._id, req.ip); // which Terms / Privacy versions they agreed to
   const { accessToken, refreshToken } = await authService.issueSession(user, AUDIENCE.CUSTOMER, requestMeta(req));
   setSessionCookie(res, AUDIENCE.CUSTOMER, refreshToken);
   res.status(201).json({ success: true, data: { accessToken, ...(await presentCustomer(user)) } });

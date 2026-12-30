@@ -17,6 +17,7 @@ import * as crypto from '../../controllers/admin/crypto.controller.js';
 import * as instruments from '../../controllers/admin/instruments.controller.js';
 import * as news from '../../controllers/admin/news.controller.js';
 import * as alerts from '../../controllers/admin/alerts.controller.js';
+import * as legalAdmin from '../../controllers/admin/legal.controller.js';
 import { body } from 'express-validator';
 import { newsConfigRules, newsListRules } from '../../validators/news.validator.js';
 import { createInstrumentRules, instrumentIdRules, listInstrumentsRules, updateInstrumentRules } from '../../validators/instruments.validator.js';
@@ -161,6 +162,18 @@ router.post('/alerts/link-code', settingsPerm, alerts.linkCode);
 router.delete('/alerts/chat', settingsPerm, alerts.unlink);
 router.post('/alerts/test', settingsPerm, alerts.test);
 router.get('/approvals/pending', requireStaff, alerts.pending);
+
+// Legal pages
+const legalSlug = param('slug').isIn(['terms', 'privacy', 'refunds', 'risk']);
+router.get('/legal', settingsPerm, legalAdmin.list);
+router.put('/legal/:slug', settingsPerm, validate([
+  legalSlug,
+  body('title').optional().isString().trim().isLength({ min: 2, max: 120 }),
+  body('content').optional().isString().isLength({ min: 20, max: 100000 }),
+  body('material').optional().isBoolean().toBoolean(),
+  body('reviewed').optional().isBoolean().toBoolean(),
+]), legalAdmin.save);
+router.post('/legal/:slug/reset', settingsPerm, validate([legalSlug]), legalAdmin.reset);
 router.get('/crypto/market-data', cryptoPerm, crypto.marketData);
 router.post('/crypto/market-data/collect', cryptoPerm, crypto.collectNow);
 

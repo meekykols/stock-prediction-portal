@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle, ArrowRight, CalendarClock, CreditCard, Lock, Receipt, RefreshCw, XCircle,
@@ -189,7 +189,7 @@ export default function Billing() {
         <h2 className="text-lg font-semibold">Available plans</h2>
         {paymentsEnabled && (
           <p className="flex items-center gap-1.5 text-xs text-base-content/60">
-            <Lock className="size-3.5" /> Secure checkout by Paystack. A new plan starts immediately; unused time on the old plan isn&apos;t refunded.
+            <Lock className="size-3.5" /> Secure checkout by Paystack. A new plan starts immediately; unused time on the old plan isn&apos;t refunded. By subscribing you agree to our <Link to="/legal/terms" className="link">Terms</Link> and <Link to="/legal/refunds" className="link">Refund Policy</Link>.
           </p>
         )}
       </div>

@@ -27,6 +27,13 @@ const userSchema = new mongoose.Schema(
       username: String,
       linkedAt: Date,
     },
+    // Which versions of the Terms and Privacy Policy the customer accepted, and when (consent record).
+    legalAcceptance: {
+      terms: Number,
+      privacy: Number,
+      at: Date,
+      ip: String,
+    },
     preferences: {
       theme: { type: String, enum: ['dark', 'light', 'system'], default: 'system' },
       language: { type: String, default: 'en' },

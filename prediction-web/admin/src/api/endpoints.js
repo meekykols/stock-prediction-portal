@@ -162,3 +162,9 @@ export const alertsApi = {
   test: () => api.post('/alerts/test').then((r) => r.data),
   pending: () => unwrap(api.get('/approvals/pending')),
 };
+
+export const legalApi = {
+  list: () => unwrap(api.get('/legal')),
+  save: (slug, body) => api.put(`/legal/${slug}`, body).then((r) => r.data),
+  reset: (slug) => api.post(`/legal/${slug}/reset`).then((r) => r.data),
+};

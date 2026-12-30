@@ -29,3 +29,4 @@ export { NewsItem } from './NewsItem.js';
 export { NewsConfig, DEFAULT_FEEDS } from './NewsConfig.js';
 export { AiUsage } from './AiUsage.js';
 export { StaffAlertConfig } from './StaffAlertConfig.js';
+export { LegalPage, LEGAL_SLUGS } from './LegalPage.js';

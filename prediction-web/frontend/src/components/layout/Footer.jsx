@@ -51,7 +51,15 @@ export default function Footer({ isDark }) {
 
       <div className="border-t border-base-content/10">
         <div className="container-x flex flex-col gap-3 py-6 text-xs text-base-content/50 md:flex-row md:items-start md:justify-between">
-          <p>© {year} {legal.companyName || siteName}. {t('footer.rights')}</p>
+          <div className="space-y-2">
+            <p>© {year} {legal.companyName || siteName}. {t('footer.rights')}</p>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              <li><Link className="link link-hover" to="/legal/terms">Terms of Service</Link></li>
+              <li><Link className="link link-hover" to="/legal/privacy">Privacy Policy</Link></li>
+              <li><Link className="link link-hover" to="/legal/refunds">Refund Policy</Link></li>
+              <li><Link className="link link-hover" to="/legal/risk">Risk Disclosure</Link></li>
+            </ul>
+          </div>
           {legal.disclaimer && <p className="max-w-2xl md:text-right">{legal.disclaimer}</p>}
         </div>
       </div>

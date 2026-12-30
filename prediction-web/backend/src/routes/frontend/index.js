@@ -17,6 +17,8 @@ import { listTipsRules } from '../../validators/tips.validator.js';
 import { messageRules } from '../../validators/chat.validator.js';
 import { checkoutRules, referenceRules } from '../../validators/billing.validator.js';
 import { optionalAuth, requireAuth } from '../../middlewares/auth.js';
+import * as legal from '../../controllers/frontend/legal.controller.js';
+import { param } from 'express-validator';
 import { validate } from '../../middlewares/validate.js';
 import {
   authLimiter, chatLimiter, contactLimiter, contestLimiter, predictionLimiter,
@@ -34,6 +36,11 @@ const router = Router();
 
 // Public
 router.get('/site-config', pub.siteConfig);
+// Legal pages (public) and the customer's acceptance of the current Terms / Privacy Policy
+router.get('/legal', legal.list);
+router.get('/legal/status', requireAuth, legal.status);
+router.post('/legal/accept', requireAuth, legal.accept);
+router.get('/legal/:slug', validate([param('slug').isIn(['terms', 'privacy', 'refunds', 'risk'])]), legal.page);
 router.get('/plans', pub.listPlans);
 router.post('/contact', contactLimiter, validate(contactRules), pub.sendContactMessage);
 
