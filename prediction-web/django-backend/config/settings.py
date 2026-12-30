@@ -39,13 +39,27 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {}
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "ml-service",
-        "OPTIONS": {"MAX_ENTRIES": 2000},
+# With REDIS_URL, every worker process shares one cache, so API-Sports responses and fitted
+# models are fetched once (important for the daily request quota). Without it, each process
+# keeps its own in-memory cache, which is fine for development.
+REDIS_URL = config("REDIS_URL", default="")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": "ml",
+            "TIMEOUT": 3600,
+        }
     }
-}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "ml-service",
+            "OPTIONS": {"MAX_ENTRIES": 2000},
+        }
+    }
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["core.authentication.ServiceKeyAuthentication"],

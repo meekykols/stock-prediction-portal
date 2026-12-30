@@ -5,7 +5,7 @@ import { tipsApi } from '../../api/endpoints';
 import { useAuth } from '../../hooks/useAuth';
 import { useSiteConfig } from '../../hooks/useSiteConfig';
 import { formatProb, formatTime } from '../../utils/format';
-import { SPORTS, marketLabel, pickCode, pickLabel, utcDay } from '../../utils/sports';
+import { SPORTS, marketLabel, marketShort, pickCode, pickLabel, utcDay } from '../../utils/sports';
 import EmptyState from '../ui/EmptyState';
 import PromoBanner from '../contest/PromoBanner';
 
@@ -95,9 +95,14 @@ function TipRow({ tip, upgradeTo }) {
             <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/15 font-mono text-sm font-bold text-primary">{pickCode(p.pick.outcome)}</span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{pickLabel(tip)}{ps && <span className="ml-1 text-base-content/50 md:hidden">({ps.home}–{ps.away})</span>}</p>
-              <p className="truncate text-xs text-base-content/50" title={p.markets?.map(marketLabel).join(' · ')}>{p.markets?.map((m) => `${marketLabel(m)}${m.odds ? ` @${m.odds}` : ''}`).join(' · ') || 'Winner only'}</p>
-              {(p.source === 'market' || p.value) && (
+              <p className="text-xs text-base-content/50" title={p.markets?.map((m) => `${marketLabel(m)}: ${formatProb(m.probability)}${m.odds ? ` @${m.odds}` : ''}`).join('\n')}>
+                {p.markets?.length ? p.markets.map((m, i) => (
+                  <span key={`${m.key}${m.line ?? ''}`} className={m.main ? 'font-medium text-base-content/70' : ''}>{i ? ' · ' : ''}{marketShort(m)}{m.odds ? ` @${m.odds}` : ''}</span>
+                )) : 'Winner only'}
+              </p>
+              {(p.source === 'market' || p.value || tip.earlierPick) && (
                 <p className="mt-0.5 flex flex-wrap gap-1">
+                  {tip.earlierPick && <span className="badge badge-xs badge-warning badge-soft gap-1" title={`Changed shortly before the start, after the latest prices and team news. Earlier tip: ${OUTCOME_LABEL(tip, tip.earlierPick.outcome)}${tip.earlierPick.odds ? ` @${tip.earlierPick.odds}` : ''}`}><RefreshCw className="size-3" />Updated</span>}
                   {p.source === 'market' && <span className="badge badge-xs badge-ghost gap-1" title="Our model has no data for this competition yet, so this tip is the bookmakers' consensus"><Landmark className="size-3" />Bookmakers</span>}
                   {p.value && (
                     <span className="badge badge-xs badge-accent badge-soft gap-1" title={`Our model ${pct(p.value.modelProbability)} vs bookmakers ${pct(p.value.marketProbability)}`}>

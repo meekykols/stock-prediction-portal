@@ -1,3 +1,4 @@
+import { redisStatus } from '../config/redis.js';
 import axios from 'axios';
 import {
   ContactMessage, Payment, PAYMENT_STATUS, Prediction, Subscription, User,
@@ -113,9 +114,12 @@ export async function serviceHealth() {
   } catch {
     /* offline */
   }
+  const redis = await redisStatus();
   return {
     api: { ok: true },
     mlService: ml,
     payments: { ok: paystackEnabled() },
+    // 'off' is fine for a single server; 'down' means REDIS_URL is set but unreachable.
+    redis: { ok: redis !== 'down', status: redis },
   };
 }

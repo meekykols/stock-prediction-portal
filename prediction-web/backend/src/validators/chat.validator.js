@@ -17,5 +17,14 @@ export const signalConfigRules = [
   body('markets.horizon').optional().isInt({ min: 1, max: 30 }).toInt(),
   body('sports.enabled').optional().isBoolean().toBoolean(),
   body('sports.maxPerRun').optional().isInt({ min: 1, max: 30 }).toInt(),
+  body('approval.required').optional().isBoolean().toBoolean(),
+];
+export const reviewSignalsRules = [
+  body('action').isIn(['approve', 'reject']).withMessage('Approve or reject'),
+  body('ids').optional().isArray({ max: 500 }),
+  body('ids.*').isMongoId(),
+  body('runDate').optional().matches(/^\d{4}-\d{2}-\d{2}$/),
+  body('type').optional().isIn(['market', 'sports']),
+  body('note').optional().isString().trim().isLength({ max: 300 }),
 ];
 export const runJobRules = [body('job').isIn(['market-signals', 'sports-signals']).withMessage('Unknown job')];

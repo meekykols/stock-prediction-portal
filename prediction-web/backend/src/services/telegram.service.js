@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { CryptoConfig, TelegramLink, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getCurrentEntitlement } from './subscription.service.js';
+import { enqueueMessages, queueEnabled } from './telegramQueue.js';
 
 /**
  * Telegram bot for signal alerts.
@@ -150,6 +151,7 @@ export function formatSignalMessage(signal, event) {
         `Stop-loss: <code>${fmt(signal.sl)}</code>`,
         tps,
         signal.note ? `\n${escape(signal.note)}` : '',
+        signal.unverified ? '\n⚠️ <b>Unverified strategy</b>: it has not passed our backtests and paper trading yet.' : '',
         '\n<i>Risk only what you can afford to lose. Not financial advice.</i>',
       ].filter(Boolean).join('\n');
     }
@@ -169,6 +171,7 @@ export function formatSignalMessage(signal, event) {
 
 /** Who may receive this signal: linked customers whose plan includes its kind. */
 async function recipients(signal) {
+  if (signal.visibility === 'staff') return []; // paper signals are never sent
   const config = await CryptoConfig.getSingleton();
   if (!config.telegram?.enabled) return [];
   const allowed = config.plans[signal.source === 'manual' ? 'manual' : signal.style] || [];
@@ -187,6 +190,10 @@ export async function notifySignal(signal, events) {
   const messages = events.map((e) => formatSignalMessage(signal, e)).filter(Boolean);
   if (!messages.length) return 0;
   const chats = await recipients(signal);
+  if (queueEnabled()) {
+    // Queue every message; the worker sends them in order with Telegram's rate limit.
+    return enqueueMessages(chats.flatMap((chatId) => messages.map((text) => ({ chatId, text }))));
+  }
   let sent = 0;
   for (const chatId of chats) {
     for (const text of messages) {

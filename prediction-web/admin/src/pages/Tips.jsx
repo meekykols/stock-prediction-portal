@@ -15,7 +15,9 @@ const SPORTS = {
   volleyball: 'Volleyball',
   mma: 'MMA',
 };
-const JOBS = { 'sports-tips': 'Generate tips', 'tips-settle': 'Settle results' };
+const APPROVAL_BADGE = { pending: 'badge-warning', approved: 'badge-success', rejected: 'badge-error', auto: 'badge-ghost' };
+const APPROVAL_LABEL = { pending: 'awaiting approval', approved: 'approved', rejected: 'rejected', auto: 'automatic' };
+const JOBS = { 'sports-tips': 'Generate tips', 'tips-refresh': 'Pre-kick-off refresh', 'tips-closing': 'Closing odds', 'tips-settle': 'Settle results' };
 const RUN_BADGE = { running: 'badge-info', success: 'badge-success', partial: 'badge-warning', failed: 'badge-error', skipped: 'badge-ghost' };
 const RESULT_BADGE = { pending: 'badge-ghost', won: 'badge-success', lost: 'badge-error', void: 'badge-warning' };
 const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -91,8 +93,8 @@ function Settings({ onSaved }) {
   const save = async () => {
     setSaving(true);
     try {
-      const { enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds } = config;
-      const res = await tipsApi.saveConfig({ enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds });
+      const { enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds, approval } = config;
+      const res = await tipsApi.saveConfig({ enabled, sports, fullAccessPlans, previewCount, featuredConfidence, odds, approval });
       setConfig(res.data);
       toast.success(res.message);
       onSaved?.();
@@ -136,6 +138,10 @@ function Settings({ onSaved }) {
           <label className="flex items-center justify-between gap-3 text-sm">Free preview per sport per day
             <input type="number" min={0} max={50} className="input input-sm w-20" value={config.previewCount} onChange={(e) => setConfig({ ...config, previewCount: Number(e.target.value) })} />
           </label>
+          <label className="label cursor-pointer justify-between text-sm">Staff approve tips before customers see them
+            <input type="checkbox" className="toggle toggle-sm toggle-primary" checked={config.approval?.required ?? true} onChange={(e) => setConfig({ ...config, approval: { ...config.approval, required: e.target.checked } })} />
+          </label>
+          <p className="text-xs text-base-content/50">{(config.approval?.required ?? true) ? 'New tips wait in the list below until approved. A tip whose pick changes after approval (pre-kick-off refresh) goes back for review. Unapproved tips are never shown and don\'t count in the public record.' : 'Tips publish automatically as soon as they are generated.'}</p>
           <label className="flex items-center justify-between gap-3 text-sm">Mark as Top tip from
             <select className="select select-sm w-auto" value={config.featuredConfidence} onChange={(e) => setConfig({ ...config, featuredConfidence: e.target.value })}>
               <option value="high">High confidence</option>
@@ -159,6 +165,14 @@ function Settings({ onSaved }) {
             <input type="number" min={0} max={1000} className="input input-sm w-20" value={config.odds?.maxCallsPerRun ?? 40} onChange={(e) => setConfig({ ...config, odds: { ...config.odds, maxCallsPerRun: Number(e.target.value) } })} />
           </label>
           <p className="text-xs text-base-content/50">Each match costs one request. Free API plans allow 100 a day per sport, shared with fixtures and results.</p>
+          <label className="flex items-center justify-between gap-3 text-sm">Refresh each tip before the start
+            <span className="flex items-center gap-1"><input type="number" min={0} max={240} step={5} className="input input-sm w-16" value={config.odds?.refreshMinutes ?? 60} onChange={(e) => setConfig({ ...config, odds: { ...config.odds, refreshMinutes: Number(e.target.value) } })} />min</span>
+          </label>
+          <p className="text-xs text-base-content/50">Re-predicts each tip once with fresh prices, which by then reflect line-ups and late injuries. 0 turns it off. One extra request per match.</p>
+          <label className="label cursor-pointer justify-between text-sm">Record closing odds (CLV)
+            <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={config.odds?.closingOdds ?? true} onChange={(e) => setConfig({ ...config, odds: { ...config.odds, closingOdds: e.target.checked } })} />
+          </label>
+          <p className="text-xs text-base-content/50">Takes the price in the last 10 minutes before the start. Closing line value (CLV) shows within weeks whether tips beat the market; win rates need months. One extra request per match.</p>
         </div>
         <div className="glass-card flex flex-col gap-3 p-5">
           <label className="label cursor-pointer justify-between text-sm">Scheduled runs enabled
@@ -231,7 +245,7 @@ export default function Tips() {
   useDocumentTitle('Sports tips');
   const [runs, setRuns] = useState({ items: [], running: [] });
   const [stats, setStats] = useState(null);
-  const [filters, setFilters] = useState({ sport: '', date: '', state: '', page: 1 });
+  const [filters, setFilters] = useState({ sport: '', date: '', state: '', approval: '', page: 1 });
   const [list, setList] = useState(null);
 
   const loadRuns = useCallback(() => tipsApi.runs().then(setRuns).catch(() => {}), []);
@@ -262,15 +276,18 @@ export default function Tips() {
       loadList(); loadStats();
     } catch (e) { toast.error(errorMessage(e)); }
   };
+  const review = async (body, label) => {
+    try { const res = await tipsApi.review(body); toast.success(res.message || label); loadList(); loadStats(); } catch (e) { toast.error(errorMessage(e)); }
+  };
   const setFilter = (patch) => setFilters((f) => ({ ...f, ...patch, page: patch.page ?? 1 }));
 
   return (
     <>
       <PageHeader
         title="Sports tips"
-        subtitle="Daily model tips for the public tips page. Generated at 05:00 and 15:00 UTC, settled hourly."
+        subtitle="Daily model tips for the public tips page. Generated at 05:00 and 15:00 UTC, refreshed before each start, settled hourly."
         actions={(
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {Object.entries(JOBS).map(([job, label]) => (
               <button key={job} type="button" className="btn btn-sm btn-ghost border-base-content/10" onClick={() => run(job)} disabled={runs.running.includes(job)}>
                 {runs.running.includes(job) ? <span className="loading loading-spinner loading-xs" /> : job === 'sports-tips' ? <Play className="size-4" /> : <RefreshCw className="size-4" />} {label}
@@ -289,6 +306,7 @@ export default function Tips() {
               <p className="mt-1 font-display text-2xl font-semibold">{pct(d?.hitRate)}</p>
               <p className="text-xs text-base-content/50">{d ? `${d.won}/${d.settled} correct · top tips ${pct(d.featuredHitRate)}` : 'No settled tips yet'}</p>
               {d?.staked > 0 && <p className={`text-xs ${d.roi >= 0 ? 'text-success' : 'text-error'}`}>{d.roi >= 0 ? '+' : ''}{(d.roi * 100).toFixed(1)}% at odds ({d.staked}){d.valueStaked ? ` · value ${d.valueRoi >= 0 ? '+' : ''}${(d.valueRoi * 100).toFixed(1)}% (${d.valueStaked})` : ''}</p>}
+              {d?.clvCount > 0 && <p className={`text-xs ${d.clv >= 0 ? 'text-success' : 'text-error'}`} title="Closing line value: how much better (or worse) the published price was than the bookmakers' final view. Consistently above 0 means real edge.">CLV {d.clv >= 0 ? '+' : ''}{(d.clv * 100).toFixed(1)}% ({d.clvCount}){d.valueClvCount ? ` · value ${d.valueClv >= 0 ? '+' : ''}${(d.valueClv * 100).toFixed(1)}%` : ''}</p>}
             </div>
           );
         })}
@@ -301,8 +319,18 @@ export default function Tips() {
       <Runs runs={runs} />
 
       <div className="mb-3 mt-10 flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-semibold">Published tips</h2>
+        <h2 className="font-semibold">Tips</h2>
         <div className="flex flex-wrap gap-2">
+          <select className="select select-sm w-auto" value={filters.approval} onChange={(e) => setFilter({ approval: e.target.value })} aria-label="Approval">
+            <option value="">Any approval</option>
+            <option value="pending">Awaiting approval</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="auto">Published automatically</option>
+          </select>
+          {filters.approval === 'pending' && filters.sport && filters.date && (
+            <button type="button" className="btn btn-success btn-sm" onClick={() => window.confirm(`Approve every pending ${SPORTS[filters.sport]} tip on ${filters.date}?`) && review({ sport: filters.sport, date: filters.date, action: 'approve' })}>Approve all shown</button>
+          )}
           <select className="select select-sm w-auto" value={filters.sport} onChange={(e) => setFilter({ sport: e.target.value })} aria-label="Sport">
             <option value="">All sports</option>
             {Object.entries(SPORTS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -320,7 +348,7 @@ export default function Tips() {
         <>
           <div className="glass-card overflow-x-auto">
             <table className="table table-sm">
-              <thead><tr><th>Start</th><th>Sport</th><th>Match</th><th>Tip</th><th className="text-right">Chance</th><th>Confidence</th><th>Result</th><th /></tr></thead>
+              <thead><tr><th>Start</th><th>Sport</th><th>Match</th><th>Tip</th><th className="text-right">Chance</th><th>Confidence</th><th>Result</th><th>Approval</th><th /></tr></thead>
               <tbody>
                 {list.items.map((t) => {
                   const started = new Date(t.kickoff) <= new Date();
@@ -341,6 +369,15 @@ export default function Tips() {
                       <td className="whitespace-nowrap">
                         <span className={`badge badge-sm badge-soft ${RESULT_BADGE[t.result?.state]}`} title={t.result?.note}>{t.result?.state}</span>
                         {t.result?.score && <span className="ml-1 font-mono text-xs">{t.result.score.home}–{t.result.score.away}</span>}
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <span className={`badge badge-sm badge-soft ${APPROVAL_BADGE[t.approval?.state] || 'badge-ghost'}`} title={[t.approval?.note, t.approval?.at && `${formatDateTime(t.approval.at)}`].filter(Boolean).join(' · ')}>{APPROVAL_LABEL[t.approval?.state] || 'published'}</span>
+                        {!started && t.result?.state === 'pending' && t.approval?.state !== 'approved' && t.approval?.state !== 'auto' && (
+                          <button type="button" className="btn btn-success btn-xs ml-1" onClick={() => review({ ids: [t.id], action: 'approve' })}>Approve</button>
+                        )}
+                        {!started && t.result?.state === 'pending' && t.approval?.state !== 'rejected' && (
+                          <button type="button" className="btn btn-ghost btn-xs ml-1 text-error" onClick={() => review({ ids: [t.id], action: 'reject' })}>{t.approval?.state === 'pending' ? 'Reject' : 'Unpublish'}</button>
+                        )}
                       </td>
                       <td>
                         {started && (

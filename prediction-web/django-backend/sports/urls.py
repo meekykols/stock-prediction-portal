@@ -7,5 +7,6 @@ urlpatterns = [
     path("predict/", views.predict),
     path("events/", views.events),
     path("tips/", views.tips),
+    path("closing-odds/", views.closing),
     path("leagues/", views.leagues),
 ]

@@ -1,5 +1,5 @@
 from . import elo, goals, points, sets
-from .common import confidence
+from .common import confidence, norm_cdf
 
 # Calibration power per sport, fitted by `manage.py backtest_sports --fit-calibration`.
 # Probabilities are raised to this power and renormalised: below 1 pulls overconfident
@@ -72,3 +72,16 @@ def predict(fitted, event):
 
 def model_info(sport):
     return module(sport).MODEL_INFO
+
+
+def total_over(sport, prediction, line):
+    """The model's chance of going over `line` (goals or points), or None if it can't price that line."""
+    if not prediction:
+        return None
+    for m in prediction.get("markets", []):
+        if m.get("key") == "total" and m.get("line") == line:
+            return m["probability"] if m["outcome"] == "over" else 1 - m["probability"]
+    details = prediction.get("details") or {}
+    if sport in points.SETTINGS and details.get("totalSd"):
+        return 1 - norm_cdf((line - details["expectedTotal"]) / details["totalSd"])
+    return None

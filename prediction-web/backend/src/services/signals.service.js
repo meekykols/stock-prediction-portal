@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { mlService } from './ml.service.js';
 import { getCurrentEntitlement } from './subscription.service.js';
 import { emitTo, ROOMS } from '../socket/index.js';
+import { decided, initialApproval, isPublished, publishedFilter } from '../utils/approval.js';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
@@ -68,18 +69,21 @@ function sportsSignal(r, runDate) {
   };
 }
 
-async function save(signal) {
+/** A re-run replaces the content, so it goes back for review when approval is required. */
+async function save(signal, required) {
   await Signal.findOneAndUpdate(
     { type: signal.type, key: signal.key, runDate: signal.runDate },
-    signal,
+    { ...signal, approval: initialApproval(required) },
     { upsert: true, setDefaultsOnInsert: true },
   );
 }
 
 // ---------------------------------------------------------------- runs
 
-const announce = (job) => (run) => {
-  if (run.created) emitTo(ROOMS.premium, 'signals:new', { job, count: run.created, runDate: todayUtc() });
+// Customers are told about new signals when they're published: straight away, or on approval.
+const announce = (job) => async (run) => {
+  const config = await SignalConfig.getSingleton();
+  if (run.created && !(config.approval?.required ?? true)) emitTo(ROOMS.premium, 'signals:new', { job, count: run.created, runDate: todayUtc() });
 };
 
 const isWeekend = (d = new Date()) => [0, 6].includes(d.getUTCDay());
@@ -100,7 +104,7 @@ export async function runMarketSignals(opts = {}) {
       for (const symbol of watchlist[assetClass] || []) {
         try {
           const result = await mlService.predictMarket({ assetClass, symbol, horizon });
-          await save(marketSignal(result, runDate));
+          await save(marketSignal(result, runDate), config.approval?.required ?? true);
           run.created += 1;
         } catch (err) {
           run.failed += 1;
@@ -131,7 +135,7 @@ export async function runSportsSignals(opts) {
     for (const f of picks) {
       try {
         const result = await mlService.predictSports({ fixtureId: f.id });
-        await save(sportsSignal(result, runDate));
+        await save(sportsSignal(result, runDate), config.approval?.required ?? true);
         run.created += 1;
       } catch (err) {
         run.failed += 1;
@@ -159,12 +163,13 @@ function lock(signal) {
 export async function feed(userId, { date, type } = {}) {
   const { plan } = await getCurrentEntitlement(userId);
   const entitled = Boolean(plan?.limits?.premiumSignals);
-  const dates = await Signal.distinct('runDate');
+  const published = publishedFilter((await SignalConfig.getSingleton()).approval?.required ?? true);
+  const dates = await Signal.distinct('runDate', published);
   const recent = dates.sort().reverse().slice(0, 14);
   const runDate = date && recent.includes(date) ? date : recent[0];
   if (!runDate) return { entitled, date: null, dates: [], items: [] };
 
-  const filter = { runDate, ...(type && { type }) };
+  const filter = { runDate, ...published, ...(type && { type }) };
   const items = await Signal.find(filter).sort({ type: 1, strength: -1 });
   return { entitled, date: runDate, dates: recent, items: entitled ? items : items.map(lock) };
 }
@@ -174,7 +179,20 @@ export async function signalDetail(userId, id) {
   if (!plan?.limits?.premiumSignals) {
     throw new ApiError(403, 'Premium signals are included in Pro and Elite plans.', undefined, 'premium_required');
   }
-  const signal = await Signal.findById(id).select('+result');
-  if (!signal) throw ApiError.notFound('Signal not found');
+  const [signal, config] = await Promise.all([Signal.findById(id).select('+result'), SignalConfig.getSingleton()]);
+  if (!signal || !isPublished(signal, config.approval?.required ?? true)) throw ApiError.notFound('Signal not found');
   return signal;
+}
+
+/** Approve or reject signals, by id or every pending one of a day (and type). */
+export async function reviewSignals({ ids, runDate, type, action, note }, user) {
+  const filter = {};
+  if (ids?.length) filter._id = { $in: ids };
+  else if (runDate) Object.assign(filter, { runDate, 'approval.state': 'pending', ...(type && { type }) });
+  else throw ApiError.badRequest('Choose signals, or a day');
+  const res = await Signal.updateMany(filter, { $set: { approval: decided(action, user, note) } });
+  if (action === 'approve' && res.modifiedCount) {
+    emitTo(ROOMS.premium, 'signals:new', { job: 'approved', count: res.modifiedCount, runDate: runDate || todayUtc() });
+  }
+  return { updated: res.modifiedCount };
 }

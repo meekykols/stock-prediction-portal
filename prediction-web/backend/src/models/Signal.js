@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { approvalSchema } from '../utils/approval.js';
 
 // One scheduled model output per instrument per day, published to the premium feed.
 const signalSchema = new mongoose.Schema(
@@ -12,6 +13,7 @@ const signalSchema = new mongoose.Schema(
     summary: { type: mongoose.Schema.Types.Mixed, default: {} },
     strength: { type: Number, default: 0 }, // for ordering: |% move| or pick probability
     result: { type: mongoose.Schema.Types.Mixed, select: false },
+    approval: { type: approvalSchema, default: undefined }, // see utils/approval.js
   },
   {
     timestamps: true,

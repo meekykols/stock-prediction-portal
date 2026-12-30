@@ -5,9 +5,9 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from core.errors import InsufficientData, ServiceError
-from .serializers import SPORT_CHOICES, EventsQuery, FixturesQuery, SportsPredictionRequest, TipsRequest
+from .serializers import SPORT_CHOICES, ClosingOddsRequest, EventsQuery, FixturesQuery, SportsPredictionRequest, TipsRequest
 from .services import api_football, poisson, providers
-from .services.tips import build_tips
+from .services.tips import build_tips, closing_odds
 
 FINISHED = {"FT", "AET", "PEN"}
 
@@ -66,7 +66,17 @@ def tips(request):
     params = TipsRequest(data=request.data)
     params.is_valid(raise_exception=True)
     v = params.validated_data
-    return Response({"success": True, "data": build_tips(v["sport"], v["date"].isoformat(), v.get("leagues"), v.get("odds"))})
+    data = build_tips(v["sport"], v["date"].isoformat(), v.get("leagues"), v.get("odds"), v.get("eventIds"), v.get("freshOdds", False))
+    return Response({"success": True, "data": data})
+
+
+@api_view(["POST"])
+def closing(request):
+    """Fresh bookmaker consensus for events about to start, to record the closing line."""
+    params = ClosingOddsRequest(data=request.data)
+    params.is_valid(raise_exception=True)
+    v = params.validated_data
+    return Response({"success": True, "data": {"sport": v["sport"], "odds": closing_odds(v["sport"], v["eventIds"])}})
 
 
 @api_view(["GET"])

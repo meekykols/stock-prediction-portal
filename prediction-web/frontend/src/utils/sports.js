@@ -24,6 +24,13 @@ export function marketLabel(m) {
   return m.key;
 }
 
+/** Compact form for the tips list: "O1.5", "U224.5 pts", "BTTS No". */
+export function marketShort(m) {
+  if (m.key === 'total') return `${m.outcome === 'over' ? 'O' : 'U'}${m.line}${m.unit === 'goals' ? '' : ` ${m.unit === 'points' ? 'pts' : m.unit}`}`;
+  if (m.key === 'btts') return `BTTS ${m.outcome === 'yes' ? 'Yes' : 'No'}`;
+  return m.key;
+}
+
 /** "Arsenal win", "Home or draw", "Over 2.5" for a booking-code selection. */
 export function selectionPick(s) {
   const [home = 'Home', away = 'Away'] = String(s.label || '').split(' v ').length === 2 ? s.label.split(' v ') : [];

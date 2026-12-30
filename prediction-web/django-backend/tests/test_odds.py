@@ -26,7 +26,8 @@ class OddsTests(SimpleTestCase):
         o = odds_svc.parse("football", RESPONSE)
         self.assertEqual(o["bookmakers"], 3)
         self.assertEqual(o["winner"], {"home": 2.1, "draw": 3.4, "away": 4.0})  # median ignores book C's stale 9.9
-        self.assertEqual(o["total"], {"line": 2.5, "over": 1.85, "under": 1.975})
+        # 3.5 has only an "over" price, so only 2.5 is published
+        self.assertEqual(o["totals"], [{"line": 2.5, "over": 1.85, "under": 1.975}])
         self.assertNotIn("btts", o)
 
     def test_two_way_sports_and_missing_markets(self):
@@ -68,3 +69,66 @@ class OddsTests(SimpleTestCase):
         self.assertEqual(p["probabilities"], MODEL["probabilities"])
         self.assertEqual(p["predictedScore"], {"home": 1, "away": 0})
         self.assertNotIn("odds", p["pick"])
+
+
+def ou(line, over, under):
+    return [{"value": f"Over {line}", "odd": str(over)}, {"value": f"Under {line}", "odd": str(under)}]
+
+
+def points_book(*lines):
+    values = [v for ln in lines for v in ou(*ln)]
+    return {"bets": [{"name": "Home/Away", "values": [{"value": "Home", "odd": "1.6"}, {"value": "Away", "odd": "2.4"}]},
+                     {"name": "Over/Under", "values": values}]}
+
+
+POINTS_MODEL = {
+    "probabilities": {"home": 0.62, "away": 0.38},
+    "pick": {"market": "winner", "outcome": "home", "probability": 0.62},
+    "predictedScore": {"home": 115, "away": 110},
+    "markets": [{"key": "total", "line": 221.5, "unit": "points", "main": True, "outcome": "over", "probability": 0.6}],
+    "confidence": "low", "details": {"expectedTotal": 225.0, "totalSd": 18.0}, "inputs": {"home": {"games": 30}, "away": {"games": 30}},
+}
+
+
+class TotalsTests(SimpleTestCase):
+    def test_football_publishes_every_priced_goal_line(self):
+        bets = {"name": "Goals Over/Under", "values": ou(1.5, 1.3, 3.4) + ou(2.5, 1.9, 1.9) + ou(3.5, 3.0, 1.38) + ou(2, 1.5, 2.5)}
+        resp = [{"bookmakers": [{"bets": [RESPONSE[0]["bookmakers"][0]["bets"][0], bets]}]}]
+        o = odds_svc.parse("football", resp)
+        self.assertEqual([t["line"] for t in o["totals"]], [1.5, 2.5, 3.5])  # whole line 2 ignored: it can push
+
+        model = {**MODEL, "markets": [
+            {"key": "total", "line": 1.5, "unit": "goals", "outcome": "over", "probability": 0.8},
+            {"key": "total", "line": 2.5, "unit": "goals", "outcome": "under", "probability": 0.55},
+            {"key": "total", "line": 3.5, "unit": "goals", "outcome": "under", "probability": 0.75},
+            {"key": "btts", "outcome": "no", "probability": 0.52},
+        ]}
+        p = combine("football", model, o, weight=0.5)
+        totals = [m for m in p["markets"] if m["key"] == "total"]
+        self.assertEqual([(m["line"], m["outcome"], m["main"]) for m in totals], [(1.5, "over", False), (2.5, "under", True), (3.5, "under", False)])
+        self.assertEqual(totals[0]["odds"], 1.3)
+        # blended: half the model's 80% and half the bookmakers' ~72%
+        market_over = (1 / 1.3) / (1 / 1.3 + 1 / 3.4)
+        self.assertAlmostEqual(totals[0]["probability"], (0.8 + market_over) / 2, places=3)
+
+    def test_points_main_line_is_the_one_most_books_price_near_even(self):
+        books = [
+            points_book((224.5, 1.91, 1.91), (230.5, 2.6, 1.5)),
+            points_book((224.5, 1.87, 1.95), (219.5, 1.5, 2.6)),
+            points_book((225.5, 1.95, 1.87)),
+        ]
+        o = odds_svc.parse("basketball", [{"bookmakers": books}])
+        self.assertEqual(o["totals"], [{"line": 224.5, "over": 1.89, "under": 1.93}])
+
+    def test_points_total_priced_by_model_at_the_bookmaker_line(self):
+        o = odds_svc.parse("basketball", [{"bookmakers": [points_book((231.5, 1.9, 1.9))]}])
+        p = combine("basketball", POINTS_MODEL, o, weight=0.0)  # model only, but at the bookmaker line
+        (m,) = p["markets"]
+        self.assertEqual((m["line"], m["unit"], m["main"], m["odds"]), (231.5, "points", True, 1.9))
+        # expected 225 with sd 18: 231.5 is 0.36 sd above, so under ≈ 64%
+        self.assertEqual(m["outcome"], "under")
+        self.assertAlmostEqual(m["probability"], 0.6406, places=3)
+
+    def test_points_without_odds_keeps_the_league_line(self):
+        p = combine("basketball", POINTS_MODEL, None)
+        self.assertEqual(p["markets"], POINTS_MODEL["markets"])

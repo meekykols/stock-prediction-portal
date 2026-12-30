@@ -1,3 +1,4 @@
+import { isPublished } from '../utils/approval.js';
 import crypto from 'node:crypto';
 import {
   ContestConfig, ContestReward, Plan, Promo, Slip, Tip, TipsConfig, User,
@@ -96,7 +97,8 @@ export async function contestState(userId) {
   const month = monthOf(day.date);
   const options = slip ? [] : day.upcoming.map((t) => ({
     id: t.id, sport: t.sport, kickoff: t.kickoff, league: t.league, home: t.home, away: t.away, market: marketFor(t.sport),
-    ...(showModel && { model: { outcome: t.prediction?.pick?.outcome, probability: t.prediction?.pick?.probability } }),
+    // The model's pick only once staff have published the tip.
+    ...(showModel && isPublished(t, tipsConfig.approval?.required ?? true) && { model: { outcome: t.prediction?.pick?.outcome, probability: t.prediction?.pick?.probability } }),
   }));
   const board = await leaderboard(month, { userId, limit: 10 });
   return {
