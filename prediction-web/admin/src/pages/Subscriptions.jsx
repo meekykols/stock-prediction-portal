@@ -40,7 +40,7 @@ export default function Subscriptions() {
           { value: 'non_renewing', label: 'Non-renewing' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'expired', label: 'Expired' },
         ]} />
         <Select value={query.plan} onChange={(plan) => setQuery({ plan })} label="Plan" options={[{ value: '', label: 'All plans' }, ...plans.filter((p) => p.price > 0).map((p) => ({ value: p.id, label: p.name }))]} />
-        <Select value={query.source} onChange={(source) => setQuery({ source })} label="Source" options={[{ value: '', label: 'All sources' }, { value: 'paystack', label: 'Paystack' }, { value: 'admin', label: 'Complimentary' }]} />
+        <Select value={query.source} onChange={(source) => setQuery({ source })} label="Source" options={[{ value: '', label: 'All sources' }, { value: 'paystack', label: 'Paystack' }, { value: 'flutterwave', label: 'Flutterwave' }, { value: 'admin', label: 'Complimentary' }]} />
         <label className="label cursor-pointer gap-2 text-sm">
           <input type="checkbox" className="toggle toggle-warning toggle-sm" checked={query.issue === 'true'} onChange={(e) => setQuery({ issue: e.target.checked ? 'true' : '' })} />
           Payment issues only

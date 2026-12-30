@@ -26,7 +26,7 @@ export default function Payments() {
     { key: 'kind', header: 'Type', render: (p) => <span className="capitalize">{p.kind}</span>, hideOnMobile: true },
     { key: 'amount', header: 'Amount', className: 'text-right', render: (p) => <span className="font-mono">{money(p.amount, p.currency)}</span> },
     { key: 'status', header: 'Status', render: (p) => <StatusBadge status={p.status} /> },
-    { key: 'ref', header: 'Reference', render: (p) => <span className="font-mono text-xs text-base-content/60">{p.reference}</span>, hideOnMobile: true },
+    { key: 'ref', header: 'Reference', render: (p) => <span className="flex flex-col gap-0.5"><StatusBadge status={p.provider || 'paystack'} /><span className="font-mono text-xs text-base-content/60">{p.reference}</span></span>, hideOnMobile: true },
   ];
 
   return (

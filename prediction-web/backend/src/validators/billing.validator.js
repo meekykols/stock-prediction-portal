@@ -2,6 +2,7 @@ import { body, param } from 'express-validator';
 
 export const checkoutRules = [
   body('plan').trim().matches(/^[a-z0-9-]+$/).withMessage('Choose a plan'),
+  body('provider').optional().isIn(['paystack', 'flutterwave']).withMessage('Choose Paystack or Flutterwave'),
 ];
 
 export const referenceRules = [

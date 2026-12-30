@@ -32,7 +32,7 @@ export const predictionsApi = {
 export const billingApi = {
   summary: () => unwrap(api.get('/billing/summary')),
   payments: () => unwrap(api.get('/billing/payments')),
-  checkout: (plan) => unwrap(api.post('/billing/checkout', { plan })),
+  checkout: (plan, provider) => unwrap(api.post('/billing/checkout', { plan, provider })),
   verify: (reference) => unwrap(api.get(`/billing/verify/${encodeURIComponent(reference)}`)),
   cancel: () => api.post('/billing/cancel').then((r) => r.data),
   resume: () => api.post('/billing/resume').then((r) => r.data),

@@ -24,7 +24,7 @@ const subscriptionSchema = new mongoose.Schema(
     endsAt: { type: Date, index: true },
     cancelledAt: Date,
     cancelReason: { type: String, enum: ['user', 'replaced', 'provider', 'admin'] },
-    source: { type: String, enum: ['paystack', 'admin'], default: 'paystack', index: true },
+    source: { type: String, enum: ['paystack', 'flutterwave', 'admin'], default: 'paystack', index: true },
     grantedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     note: { type: String, trim: true, maxlength: 300 },
     paymentIssueAt: Date, // last failed renewal; cleared on the next successful charge
@@ -36,6 +36,13 @@ const subscriptionSchema = new mongoose.Schema(
       customerCode: String,
       customerId: Number,
       authorizationCode: String,
+    },
+    flutterwave: {
+      txRef: String, // first payment
+      planId: { type: Number, index: true, sparse: true },
+      subscriptionId: Number,
+      transactionId: Number,
+      customerEmail: String,
     },
   },
   {

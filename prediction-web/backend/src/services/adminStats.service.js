@@ -51,7 +51,7 @@ export async function dashboardStats() {
           interval: { $first: '$plan.interval' },
           currency: { $first: '$plan.currency' },
           count: { $sum: 1 },
-          paying: { $sum: { $cond: [{ $and: [{ $eq: ['$source', 'paystack'] }, { $eq: ['$status', 'active'] }] }, 1, 0] } },
+          paying: { $sum: { $cond: [{ $and: [{ $in: ['$source', ['paystack', 'flutterwave']] }, { $eq: ['$status', 'active'] }] }, 1, 0] } },
           complimentary: { $sum: { $cond: [{ $eq: ['$source', 'admin'] }, 1, 0] } },
         },
       },
