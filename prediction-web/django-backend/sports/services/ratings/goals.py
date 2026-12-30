@@ -20,7 +20,8 @@ HALF_LIFE_DAYS = 180
 RIDGE = 2.0
 MAX_GOALS = 10
 MIN_MATCHES = 20
-TOTAL_LINE = 2.5
+TOTAL_LINES = (1.5, 2.5, 3.5)  # goal lines published; 2.5 is the main one
+MAIN_LINE = 2.5
 
 MODEL_INFO = {
     "name": "Dixon–Coles",
@@ -117,6 +118,13 @@ def _rates(p, home_id, away_id):
     return math.exp(p["mu"] + p["home"] + ah + da), math.exp(p["mu"] + aa + dh)
 
 
+def _total_market(over, line, r):
+    return {
+        "key": "total", "line": line, "unit": "goals", "main": line == MAIN_LINE,
+        "outcome": "over" if over >= 0.5 else "under", "probability": r(max(over, 1 - over)),
+    }
+
+
 def predict(fitted: Fitted, event) -> dict:
     p = fitted.params
     home_id, away_id = event["home"]["id"], event["away"]["id"]
@@ -127,7 +135,6 @@ def predict(fitted: Fitted, event) -> dict:
 
     ii, jj = np.indices(grid.shape)
     home_win, draw, away_win = grid[ii > jj].sum(), grid[ii == jj].sum(), grid[ii < jj].sum()
-    over = grid[ii + jj > TOTAL_LINE].sum()
     btts = grid[(ii >= 1) & (jj >= 1)].sum()
     flat = sorted(((grid[i, j], i, j) for i in range(MAX_GOALS + 1) for j in range(MAX_GOALS + 1)), reverse=True)
 
@@ -143,7 +150,7 @@ def predict(fitted: Fitted, event) -> dict:
         "pick": {"market": "1x2", "outcome": pick, "probability": r(probs[pick])},
         "predictedScore": {"home": int(score[0]), "away": int(score[1])},
         "markets": [
-            {"key": "total", "line": TOTAL_LINE, "unit": "goals", "outcome": "over" if over >= 0.5 else "under", "probability": r(max(over, 1 - over))},
+            *(_total_market(float(grid[ii + jj > line].sum()), line, r) for line in TOTAL_LINES),
             {"key": "btts", "outcome": "yes" if btts >= 0.5 else "no", "probability": r(max(btts, 1 - btts))},
         ],
         "confidence": confidence(probs[pick], sample, high=0.6, medium=0.45, min_sample=5),

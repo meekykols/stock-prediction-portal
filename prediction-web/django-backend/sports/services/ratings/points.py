@@ -97,13 +97,15 @@ def predict(fitted: Fitted, event) -> dict:
         "pick": {"market": "winner", "outcome": pick, "probability": r(probs[pick])},
         "predictedScore": {"home": int(sh), "away": int(sa)},
         "markets": [
-            {"key": "total", "line": p["line"], "unit": "points", "outcome": "over" if over >= 0.5 else "under", "probability": r(max(over, 1 - over))},
+            # League-typical line, used only when no bookmaker line is available for the game.
+            {"key": "total", "line": p["line"], "unit": "points", "main": True, "outcome": "over" if over >= 0.5 else "under", "probability": r(max(over, 1 - over))},
         ],
         "confidence": confidence(probs[pick], sample, high=0.72, medium=0.6, min_sample=5),
         "details": {
             "expectedPoints": {"home": round(pts_h, 1), "away": round(pts_a, 1)},
             "spread": round(margin, 1),
             "expectedTotal": round(total, 1),
+            "totalSd": round(p["sd_total"], 2),  # lets the over/under be priced at any line
         },
         "inputs": {
             side: {"games": games_played(fitted.history, tid), "form": recent_form(fitted.history, tid)}

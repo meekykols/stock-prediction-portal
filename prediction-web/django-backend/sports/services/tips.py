@@ -61,28 +61,60 @@ def _two_way(p_first, first, second):
     return {first: p_first, second: 1 - p_first}
 
 
-def _side_markets(model_pred, market, weight):
-    """Over/under 2.5 and both-teams-to-score: model, market or both, with the price of the chosen side."""
+def _blend_two_way(p_model, market_m, first, second, weight):
+    """Model chance of `first`, the market block for the line, or both: (probs, odds or None)."""
+    probs = _two_way(p_model, first, second) if p_model is not None else None
+    if market_m:
+        probs = odds_svc.blend(probs, market_m["probabilities"], weight) if probs else market_m["probabilities"]
+    return probs
+
+
+def _side_markets(sport, model_pred, market, weight):
+    """
+    Over/under and both-teams-to-score: model, bookmakers or both, with the price of the chosen side.
+
+    Football: every goal line in FOOTBALL_LINES that the model or the bookmakers price (2.5 is the
+    main one). Basketball / American football: the bookmakers' main points line for the game,
+    priced by the model at that exact line; without odds, the model's league-typical line.
+    Other sports keep the model's own markets.
+    """
+    model_markets = (model_pred or {}).get("markets", [])
+    if sport not in odds_svc.TOTAL_BETS:
+        return model_markets
+    market_totals = {t["line"]: t for t in (market or {}).get("totals", [])}
+    football = sport == "football"
+    if football:
+        lines = sorted({m["line"] for m in model_markets if m["key"] == "total"} | set(market_totals))
+        main_line = 2.5
+    elif market_totals:
+        lines = sorted(market_totals)
+        main_line = lines[0]
+    else:
+        return model_markets
+    unit = "goals" if football else "points"
+
     out = []
-    by_key = {m["key"]: m for m in (model_pred or {}).get("markets", [])}
-    for key, first, second in (("total", "over", "under"), ("btts", "yes", "no")):
-        model_m = by_key.get(key)
-        market_m = (market or {}).get(key)
-        if key == "total" and model_m and model_m.get("line") != 2.5:
-            market_m = None  # basketball/volleyball lines don't match a 2.5 market
-        if not model_m and not market_m:
+    for line in lines:
+        probs = _blend_two_way(ratings.total_over(sport, model_pred, line), market_totals.get(line), "over", "under", weight)
+        if not probs:
             continue
-        probs = None
-        if model_m:
-            p = model_m["probability"] if model_m["outcome"] == first else 1 - model_m["probability"]
-            probs = _two_way(p, first, second)
-        if market_m:
-            probs = odds_svc.blend(probs, market_m["probabilities"], weight) if probs else market_m["probabilities"]
         outcome = max(probs, key=probs.get)
-        m = {**(model_m or {"key": key, **({"line": 2.5, "unit": "goals"} if key == "total" else {})}), "outcome": outcome, "probability": round(probs[outcome], 4)}
-        if market_m:
-            m["odds"] = market_m["odds"][outcome]
+        m = {"key": "total", "line": line, "unit": unit, "main": line == main_line, "outcome": outcome, "probability": round(probs[outcome], 4)}
+        if line in market_totals:
+            m["odds"] = market_totals[line]["odds"][outcome]
         out.append(m)
+
+    if football:
+        model_btts = next((m for m in model_markets if m["key"] == "btts"), None)
+        p_yes = None if not model_btts else model_btts["probability"] if model_btts["outcome"] == "yes" else 1 - model_btts["probability"]
+        market_btts = (market or {}).get("btts")
+        probs = _blend_two_way(p_yes, market_btts, "yes", "no", weight)
+        if probs:
+            outcome = max(probs, key=probs.get)
+            m = {"key": "btts", "outcome": outcome, "probability": round(probs[outcome], 4)}
+            if market_btts:
+                m["odds"] = market_btts["odds"][outcome]
+            out.append(m)
     return out
 
 
@@ -108,7 +140,7 @@ def combine(sport, model_pred, odds, weight=0.6, value_edge=0.05):
         "pick": {"market": "1x2" if sport == "football" else "winner", "outcome": pick, "probability": probs[pick]},
         # The model's score only stands if it agrees with the final pick.
         "predictedScore": model_pred["predictedScore"] if model_pred and model_pred["pick"]["outcome"] == pick else None,
-        "markets": _side_markets(model_pred, market, weight) if sport == "football" else (model_pred or {}).get("markets", []),
+        "markets": _side_markets(sport, model_pred, market, weight),
         "confidence": confidence(probs[pick], sample, high=high, medium=medium, min_sample=min_sample),
         "details": (model_pred or {}).get("details", {}),
         "inputs": (model_pred or {}).get("inputs", {}),
@@ -131,12 +163,18 @@ def combine(sport, model_pred, odds, weight=0.6, value_edge=0.05):
     return out
 
 
-def build_tips(sport: str, date_str: str, leagues=None, odds_cfg=None) -> dict:
-    """odds_cfg: None to skip odds, or {"weight": 0-1, "max": calls per run, "valueEdge": 0-1}."""
+def build_tips(sport: str, date_str: str, leagues=None, odds_cfg=None, event_ids=None, fresh_odds=False) -> dict:
+    """
+    odds_cfg: None to skip odds, or {"weight": 0-1, "max": calls per run, "valueEdge": 0-1}.
+    event_ids: only these events (the pre-kick-off refresh); fresh_odds: skip cached prices.
+    """
     tracked = set(leagues if leagues is not None else settings.SPORTS_DEFAULT_LEAGUES.get(sport, []))
+    wanted = set(event_ids) if event_ids else None
     events = [
         e for e in providers.events_on(sport, date_str)
-        if e["status"]["state"] == "scheduled" and (sport == "mma" or not tracked or e["league"]["id"] in tracked)
+        if e["status"]["state"] == "scheduled"
+        and (wanted is None or e["id"] in wanted)
+        and (sport == "mma" or wanted is not None or not tracked or e["league"]["id"] in tracked)
     ]
     groups = defaultdict(list)
     for e in events:
@@ -154,7 +192,7 @@ def build_tips(sport: str, date_str: str, leagues=None, odds_cfg=None) -> dict:
             return None
         calls_left -= 1
         try:
-            return odds_svc.fetch(sport, e["id"])
+            return odds_svc.fetch(sport, e["id"], fresh=fresh_odds)
         except ServiceError as exc:
             logger.info("No odds for %s %s: %s", sport, e["id"], exc)
             return None
@@ -192,3 +230,19 @@ def build_tips(sport: str, date_str: str, leagues=None, odds_cfg=None) -> dict:
         "skipped": skipped,
         "oddsCallsUsed": (odds_cfg or {}).get("max", 0) - calls_left if odds_cfg else 0,
     }
+
+
+def closing_odds(sport: str, event_ids) -> dict:
+    """
+    Latest bookmaker consensus for each event, fetched fresh just before the start. Compared with
+    the price a tip was published at, it shows whether our tips beat the closing line (CLV).
+    """
+    out = {}
+    for event_id in event_ids:
+        try:
+            odds = odds_svc.fetch(sport, event_id, fresh=True)
+        except ServiceError as exc:
+            logger.info("No closing odds for %s %s: %s", sport, event_id, exc)
+            odds = None
+        out[str(event_id)] = odds_svc.market_block(odds) if odds else None
+    return out

@@ -40,3 +40,10 @@ class OddsConfig(serializers.Serializer):
 class TipsRequest(EventsQuery):
     leagues = serializers.ListField(child=serializers.IntegerField(min_value=0), required=False, allow_empty=True, max_length=200)
     odds = OddsConfig(required=False, allow_null=True)
+    eventIds = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, allow_empty=True, max_length=200)
+    freshOdds = serializers.BooleanField(required=False, default=False)
+
+
+class ClosingOddsRequest(serializers.Serializer):
+    sport = serializers.ChoiceField(choices=SPORT_CHOICES)
+    eventIds = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=100)

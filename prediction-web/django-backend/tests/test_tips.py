@@ -79,6 +79,14 @@ class ModelTests(SimpleTestCase):
         self.assertEqual({m["key"] for m in pred["markets"]}, {"total", "btts"})
         self.assertLessEqual(fitted.params["rho"], 0.1)
 
+    def test_football_goal_lines_are_consistent(self):
+        fitted = ratings.fit("football", league("football", STRENGTHS), AS_OF)
+        pred = ratings.predict(fitted, event("football", 999, 2, 4, state="scheduled"))
+        totals = [m for m in pred["markets"] if m["key"] == "total"]
+        self.assertEqual([(m["line"], m["main"]) for m in totals], [(1.5, False), (2.5, True), (3.5, False)])
+        overs = [ratings.total_over("football", pred, m["line"]) for m in totals]
+        self.assertTrue(overs[0] > overs[1] > overs[2])
+
     def test_football_unknown_team_gets_below_average_default(self):
         fitted = ratings.fit("football", league("football", STRENGTHS), AS_OF)
         pred = ratings.predict(fitted, event("football", 999, 3, 77, state="scheduled"))
@@ -189,6 +197,36 @@ class TipsEndpointTests(SimpleTestCase):
         self.assertEqual([t["event"]["id"] for t in data["tips"]], [900, 901])
         self.assertEqual(data["skipped"][0]["code"], "plan_restricted")
         self.assertEqual(data["model"]["name"], "Dixon–Coles")
+
+    def test_refresh_only_named_events_with_fresh_odds(self):
+        seen = []
+
+        def fake_fetch(sport, event_id, fresh=False):
+            seen.append((event_id, fresh))
+            return None
+
+        # Event 902 is outside the tracked leagues, but a refresh names it, so it is predicted.
+        with mock.patch.object(providers, "events_on", return_value=self.events), \
+             mock.patch.object(providers, "history", side_effect=lambda *a, **k: self.history), \
+             mock.patch("sports.services.odds.fetch", side_effect=fake_fetch):
+            res = self.post({"sport": "football", "date": self.day, "leagues": [1], "eventIds": [901, 902],
+                             "freshOdds": True, "odds": {"weight": 0.6, "max": 5}})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(sorted(t["event"]["id"] for t in res.json()["data"]["tips"]), [901, 902])
+        self.assertEqual(sorted(seen), [(901, True), (902, True)])
+
+    def test_closing_odds_endpoint(self):
+        def fake_fetch(sport, event_id, fresh=False):
+            self.assertTrue(fresh)
+            return {"bookmakers": 2, "winner": {"home": 2.0, "draw": 3.5, "away": 4.0}} if event_id == 900 else None
+
+        with mock.patch("sports.services.odds.fetch", side_effect=fake_fetch):
+            res = self.client.post("/v1/sports/closing-odds/", {"sport": "football", "eventIds": [900, 901]}, format="json", HTTP_X_SERVICE_KEY="secret")
+        self.assertEqual(res.status_code, 200)
+        odds = res.json()["data"]["odds"]
+        self.assertEqual(odds["900"]["odds"], {"home": 2.0, "draw": 3.5, "away": 4.0})
+        self.assertAlmostEqual(sum(odds["900"]["probabilities"].values()), 1, places=3)
+        self.assertIsNone(odds["901"])
 
     def test_rejects_unknown_sport_and_far_dates(self):
         self.assertEqual(self.post({"sport": "cricket", "date": self.day}).status_code, 400)

@@ -9,4 +9,5 @@ scikit-learn>=1.6
 scipy>=1.14
 yfinance>=0.2.60
 requests>=2.32
+redis>=5.0           # only used when REDIS_URL is set
 gunicorn>=23.0
