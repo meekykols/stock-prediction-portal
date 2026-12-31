@@ -180,10 +180,12 @@ export default function Signals() {
                   <td><p className="font-medium">{s.title}</p><p className="text-xs text-base-content/50">{s.subtitle}</p></td>
                   <td className="text-sm">
                     {s.type === 'market'
-                      ? <span className={s.summary.direction === 'up' ? 'text-success' : 'text-error'}>{s.summary.changePct > 0 ? '+' : ''}{s.summary.changePct}% → {s.summary.targetPrice} {s.summary.unit || s.summary.currency}</span>
+                      ? (s.summary.range80
+                        ? <span>80% range {s.summary.range80[0]} – {s.summary.range80[1]} {s.summary.unit || s.summary.currency}</span>
+                        : <span className={s.summary.direction === 'up' ? 'text-success' : 'text-error'}>{s.summary.changePct > 0 ? '+' : ''}{s.summary.changePct}% → {s.summary.targetPrice} {s.summary.unit || s.summary.currency} (old)</span>)
                       : <span>{{ home: s.summary.home, draw: 'Draw', away: s.summary.away }[s.summary.pick?.outcome]} ({Math.round(s.summary.pick?.probability * 100)}%)</span>}
                   </td>
-                  <td className="text-right font-mono">{s.type === 'market' ? `${s.strength.toFixed(2)}%` : `${s.strength}%`}</td>
+                  <td className="text-right font-mono" title={s.type === 'market' ? 'Typical daily move' : 'Pick probability'}>{s.type === 'market' ? `±${Number(s.strength).toFixed(2)}%` : `${s.strength}%`}</td>
                   <td className="whitespace-nowrap">
                     <span className={`badge badge-sm badge-soft ${{ pending: 'badge-warning', approved: 'badge-success', rejected: 'badge-error' }[s.approval?.state] || 'badge-ghost'}`}>{{ pending: 'awaiting approval', approved: 'approved', rejected: 'rejected', auto: 'automatic' }[s.approval?.state] || 'published'}</span>
                     {s.approval?.state !== 'approved' && s.approval?.state !== 'auto' && s.approval && <button type="button" className="btn btn-success btn-xs ml-1" onClick={() => review({ ids: [s.id], action: 'approve' })}>Approve</button>}

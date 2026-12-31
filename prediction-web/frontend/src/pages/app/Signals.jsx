@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowDownRight, ArrowUpRight, CandlestickChart, Crown, Lock, Radio, Trophy,
+  CandlestickChart, Crown, Lock, Radio, Trophy,
 } from 'lucide-react';
 import PageHeader from './PageHeader';
 import EmptyState from '../../components/ui/EmptyState';
 import { signalsApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { formatDate, formatDateTime, formatPct, formatPrice, formatProb } from '../../utils/format';
+import { formatDate, formatDateTime, formatPrice, formatProb } from '../../utils/format';
 
 const TYPES = [{ value: '', label: 'All' }, { value: 'market', label: 'Markets' }, { value: 'sports', label: 'Sports' }];
 
 function MarketCard({ s, locked }) {
-  const up = s.summary.direction === 'up';
+  const m = s.summary;
+  const money = (v) => formatPrice(v, m.currency, m.lastClose);
   return (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -24,19 +25,20 @@ function MarketCard({ s, locked }) {
             <p className="text-xs text-base-content/50">{s.subtitle}{s.summary.lastClose !== undefined && ` · last ${formatPrice(s.summary.lastClose, s.summary.currency)}`}</p>
           </div>
         </div>
-        {!locked && (
-          <span className={`flex items-center gap-0.5 text-sm font-semibold ${up ? 'text-success' : 'text-error'}`}>
-            {up ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}{formatPct(s.summary.changePct)}
-          </span>
-        )}
+        {!locked && m.dailyVolatilityPct != null && <span className="text-sm font-semibold text-base-content/70" title="Typical daily move">±{m.dailyVolatilityPct.toFixed(2)}%/day</span>}
       </div>
-      {locked ? <LockedRow /> : (
-        <div className="mt-4 flex items-end justify-between">
+      {locked ? <LockedRow /> : m.range80 ? (
+        <div className="mt-4 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-base-content/50">Model target</p>
-            <p className="font-display text-2xl font-bold">{formatPrice(s.summary.targetPrice, s.summary.currency, s.summary.lastClose)}</p>
+            <p className="text-xs text-base-content/50">8 in 10 chance in {m.horizonDays} days</p>
+            <p className="font-display text-xl font-bold">{money(m.range80[0])} – {money(m.range80[1])}</p>
           </div>
-          <p className="text-xs text-base-content/50">Hit rate {formatProb(s.summary.directionalAccuracy)}</p>
+          {m.rangeCoverage != null && <p className="text-right text-xs text-base-content/50">Held {Math.round(m.rangeCoverage * 100)}%<br />of the time</p>}
+        </div>
+      ) : (
+        <div className="mt-4">
+          <p className="text-xs text-base-content/50">Old model target</p>
+          <p className="font-display text-xl font-bold">{money(m.targetPrice)}</p>
         </div>
       )}
     </>

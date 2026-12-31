@@ -43,6 +43,14 @@ class PricePipelineTests(SimpleTestCase):
         self.assertTrue(all(d.weekday() < 5 for d in dates))
         self.assertGreater(dates[0], pd.Timestamp(result["lastDate"]))
 
+    def test_naive_baseline_and_experimental_label(self):
+        # A model that repeats the last price IS the "no change" baseline: same error, not better.
+        result = run_prediction(series(), horizon=3, model=PersistenceModel())
+        m = result["metrics"]
+        self.assertAlmostEqual(m["mape"], m["naiveMape"], places=2)
+        self.assertFalse(m["beatsNaive"])
+        self.assertTrue(result["outlook"]["experimental"])
+
     def test_short_history_rejected(self):
         with self.assertRaises(InsufficientData):
             run_prediction(series(WINDOW + 50), horizon=1, model=PersistenceModel())

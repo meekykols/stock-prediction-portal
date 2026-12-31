@@ -23,7 +23,9 @@ function Summary({ p }) {
         <CandlestickChart className="size-4 shrink-0 text-primary" />
         <div>
           <p className="font-mono font-semibold">{s.displayName || s.ticker} <span className="font-sans text-xs font-normal text-base-content/50">{ASSET_LABEL[s.assetClass]} · {s.horizonDays}-day</span></p>
-          <p className={`text-xs ${s.direction === 'up' ? 'text-success' : 'text-error'}`}>{s.changePct > 0 ? '+' : ''}{s.changePct?.toFixed?.(2)}% → {formatPrice(s.targetPrice, s.lastClose)} {s.unit || s.currency}</p>
+          {s.range80
+            ? <p className="text-xs text-base-content/70">80% range {formatPrice(s.range80[0], s.lastClose)} – {formatPrice(s.range80[1], s.lastClose)} {s.unit || s.currency}</p>
+            : <p className={`text-xs ${s.direction === 'up' ? 'text-success' : 'text-error'}`}>{s.changePct > 0 ? '+' : ''}{s.changePct?.toFixed?.(2)}% → {formatPrice(s.targetPrice, s.lastClose)} {s.unit || s.currency} (old model target)</p>}
         </div>
       </div>
     );
@@ -55,7 +57,7 @@ function Detail({ id, onClose }) {
       {!p ? <div className="skeleton h-40" /> : p.type === 'market' ? (
         <dl className="grid grid-cols-2 gap-3 text-sm">
           {[['Instrument', `${r.displayName || r.ticker} (${ASSET_LABEL[r.assetClass] || 'Stock'})`], ['Last close', `${formatPrice(r.lastClose)} ${r.unit || r.currency || ''}`], ['Target', `${formatPrice(r.outlook.targetPrice, r.lastClose)} (${r.outlook.changePct}%)`], ['Horizon', `${r.outlook.horizonDays} days`],
-            ['R²', r.metrics.r2], ['MAPE', `${r.metrics.mape}%`], ['Direction hit rate', pct(r.metrics.directionalAccuracy)], ['Model', r.model.name]].map(([k, v]) => (
+            ['R²', r.metrics.r2], ['MAPE', `${r.metrics.mape}%`], ['Direction hit rate (experimental model)', pct(r.metrics.directionalAccuracy)], ['Model vs "no change"', r.metrics.naiveMape != null ? `${r.metrics.mape}% vs ${r.metrics.naiveMape}% error` : '—'], ['Model', r.model.name]].map(([k, v]) => (
             <div key={k} className="rounded-field bg-base-100/50 p-3"><dt className="text-xs text-base-content/50">{k}</dt><dd className="font-mono">{v}</dd></div>
           ))}
         </dl>
