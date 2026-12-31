@@ -1,0 +1,9 @@
+# Build context for deploy/caddy/Dockerfile (the two websites).
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+backend
+django-backend
+deploy/backup
+.git
