@@ -24,8 +24,9 @@ export const STRATEGIES = {
     signal(i, x, p) {
       const close = x.closes[i];
       if (Number.isNaN(x.trend[i]) || Number.isNaN(x.atr[i]) || Number.isNaN(x.dc.high[i])) return null;
-      if (close > x.dc.high[i] && close > x.trend[i]) return { side: 'long', slDist: p.atrMult * x.atr[i] };
-      if (close < x.dc.low[i] && close < x.trend[i]) return { side: 'short', slDist: p.atrMult * x.atr[i] };
+      // score: how far past the channel the close is, in ATRs (strongest breakouts first under a cap)
+      if (close > x.dc.high[i] && close > x.trend[i]) return { side: 'long', slDist: p.atrMult * x.atr[i], score: (close - x.dc.high[i]) / x.atr[i] };
+      if (close < x.dc.low[i] && close < x.trend[i]) return { side: 'short', slDist: p.atrMult * x.atr[i], score: (x.dc.low[i] - close) / x.atr[i] };
       return null;
     },
   },
@@ -156,12 +157,15 @@ STRATEGIES.funding_fade_flow = withOrderFlow('funding_fade', [{ threshold: 0.000
 // Each trade risks a fixed multiple of ATR, so position size already scales down when volatility is high.
 STRATEGIES.time_momentum = {
   name: 'Time-series momentum',
-  description: 'Daily bars: trade in the direction of the last N days\' return when price is on the same side of its N-day average, so only established trends are followed. Wide ATR stop and distant targets let trends run.',
-  tps: [2, 4, 6],
+  description: 'Daily bars: trade in the direction of the last N days\' return when price is on the same side of its N-day average, so only established trends are followed. Stop 1.5-2 ATR away, targets at 2R and 4R, closed after 30 days at most.',
+  // Was 3-4 ATR stops with 2/4/6R targets: stops of 19-27% that customers can't follow, and most
+  // trades ended at the time limit. Re-chosen Dec 2026 on 2020-2023 data only, under the 15% stop
+  // limit and portfolio cap.
+  tps: [2, 4],
   timeframes: ['1d'],
   grid: [
-    { lookback: 30, atrMult: 3 }, { lookback: 30, atrMult: 4 },
-    { lookback: 90, atrMult: 3 }, { lookback: 90, atrMult: 4 },
+    { lookback: 30, atrMult: 1.5 }, { lookback: 30, atrMult: 2 },
+    { lookback: 90, atrMult: 1.5 }, { lookback: 90, atrMult: 2 },
   ],
   prepare(c, p) {
     const closes = c.map((k) => k.c);
@@ -170,8 +174,10 @@ STRATEGIES.time_momentum = {
   signal(i, x, p) {
     if (i < p.lookback || Number.isNaN(x.avg[i]) || Number.isNaN(x.atr[i])) return null;
     const ret = x.closes[i] / x.closes[i - p.lookback] - 1;
-    if (ret > 0 && x.closes[i] > x.avg[i]) return { side: 'long', slDist: p.atrMult * x.atr[i] };
-    if (ret < 0 && x.closes[i] < x.avg[i]) return { side: 'short', slDist: p.atrMult * x.atr[i] };
+    // score: the move over the lookback in units of daily volatility (strongest trends first)
+    const score = Math.abs(ret) / (x.atr[i] / x.closes[i]);
+    if (ret > 0 && x.closes[i] > x.avg[i]) return { side: 'long', slDist: p.atrMult * x.atr[i], score };
+    if (ret < 0 && x.closes[i] < x.avg[i]) return { side: 'short', slDist: p.atrMult * x.atr[i], score };
     return null;
   },
 };

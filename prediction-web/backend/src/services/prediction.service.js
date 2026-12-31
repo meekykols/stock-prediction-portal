@@ -70,7 +70,11 @@ function marketSummary(r) {
     directionalAccuracy: r.metrics.directionalAccuracy,
     upDaysRate: r.metrics.upDaysRate,
     range80: r.ranges?.final?.p80,
+    range50: r.ranges?.final?.p50,
     rangeCoverage: r.ranges?.trackRecord?.coverage,
+    dailyVolatilityPct: r.ranges?.dailyVolatilityPct,
+    upRate: r.ranges?.upRate,
+    beatsNaive: r.metrics.beatsNaive,
   };
 }
 

@@ -136,3 +136,12 @@ test('cross-sectional momentum: weekly ranks, long leaders, short laggards, back
   assert.ok(trades.length >= 15);
   for (let k = 1; k < trades.length; k += 1) assert.equal(trades[k].t - trades[k - 1].t, 7 * D);
 });
+
+test('portfolio cap keeps the strongest overlapping trades and respects direction limits', async () => {
+  const { capPortfolio } = await import('../src/research/backtest.js');
+  const t = (t0, t1, side, score) => ({ t: t0, exitT: t1, side, score, R: 1 });
+  const kept = capPortfolio({
+    A: [t(0, 10, 'short', 1)], B: [t(0, 10, 'short', 3)], C: [t(0, 10, 'short', 2)], D: [t(5, 8, 'long', 0)], E: [t(10, 12, 'short', 0)],
+  }, { maxOpen: 3, maxSameSide: 2 });
+  assert.deepEqual(Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, v.length])), { A: 0, B: 1, C: 1, D: 1, E: 1 });
+});

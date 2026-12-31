@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { ArrowDownRight, ArrowUpRight, Brain, Info, Minus, TriangleAlert } from 'lucide-react';
+import { Brain, FlaskConical, Info, TriangleAlert } from 'lucide-react';
 import { C, axisProps, downsample, tooltipStyle } from './chartTheme';
 import { useSiteConfig } from '../../hooks/useSiteConfig';
 import { assetLabel, axisNumber, formatDate, formatPct, formatPrice } from '../../utils/format';
@@ -30,22 +30,16 @@ function Metric({ label, value, hint, tone }) {
   );
 }
 
-// Judged against the simplest baseline: how often the price just went up.
-function directionHint(acc, upRate) {
-  if (acc === null || acc === undefined) return { tone: '', hint: 'Not enough data' };
-  const base = upRate ? Math.max(upRate, 1 - upRate) : 0.5;
-  const vs = upRate ? ` Price rose on ${Math.round(upRate * 100)}% of those days.` : '';
-  if (acc < base + 0.02) return { tone: 'text-warning', hint: `No better than always guessing the usual direction.${vs}` };
-  if (acc < base + 0.06) return { tone: '', hint: `Slightly better than the simple baseline.${vs}` };
-  return { tone: 'text-success', hint: `Clearly beats the simple baseline.${vs}` };
-}
-
 export default function MarketResult({ result }) {
   const { legal } = useSiteConfig();
   const [tab, setTab] = useState('price');
   const [range, setRange] = useState('1Y');
+  const [showModel, setShowModel] = useState(false); // the experimental LSTM path is opt-in
   const { currency, outlook, metrics, model, ranges } = result;
   const range80 = ranges?.final?.p80;
+  const range50 = ranges?.final?.p50;
+  // Older saved predictions have no naive comparison.
+  const hasNaive = metrics.naiveMape != null;
   const coverage = ranges?.trackRecord?.coverage;
   const unreliable = coverage != null && coverage < 0.7;
   const name = result.displayName || result.ticker;
@@ -83,9 +77,6 @@ export default function MarketResult({ result }) {
     })];
   }, [result.history, result.forecast, ranges]);
 
-  const DirIcon = outlook.direction === 'up' ? ArrowUpRight : outlook.direction === 'down' ? ArrowDownRight : Minus;
-  const dirTone = outlook.direction === 'up' ? 'text-success' : outlook.direction === 'down' ? 'text-error' : 'text-base-content/60';
-  const dir = directionHint(metrics.directionalAccuracy, metrics.upDaysRate);
 
   return (
     <div className="space-y-6">
@@ -108,35 +99,40 @@ export default function MarketResult({ result }) {
         </div>
         <div className="glass-card relative overflow-hidden p-6">
           <div className="glow-orb -right-10 -top-10 size-40 bg-secondary/30" />
-          <p className="relative text-sm text-base-content/60">{outlook.horizonDays}-day model outlook</p>
-          <div className="relative mt-2 flex items-center gap-2">
-            <DirIcon className={`size-8 ${dirTone}`} />
-            <span className="font-display text-3xl font-bold">{money(outlook.targetPrice)}</span>
-          </div>
-          <p className={`relative mt-1 text-sm font-medium ${dirTone}`}>{formatPct(outlook.changePct, 2)} vs last close</p>
-          {range80 && (
-            <div className="relative mt-4 border-t border-base-content/10 pt-3">
-              <p className="text-xs text-base-content/60">80% likely range on {formatDate(ranges.final.date)}</p>
-              <p className="font-mono text-lg font-semibold">{money(range80[0])} – {money(range80[1])}</p>
+          {range80 ? (
+            <>
+              <p className="relative text-sm text-base-content/60">Likely range in {outlook.horizonDays} day{outlook.horizonDays === 1 ? '' : 's'} ({formatDate(ranges.final.date)})</p>
+              <p className="relative mt-2 font-display text-2xl font-bold leading-tight">{money(range80[0])} – {money(range80[1])}</p>
+              <p className="relative text-xs text-base-content/60">8 in 10 chance, from this market&apos;s own volatility</p>
+              {range50 && <p className="relative mt-2 font-mono text-sm">{money(range50[0])} – {money(range50[1])} <span className="font-sans text-xs text-base-content/50">(even odds)</span></p>}
               {coverage != null && (
-                <p className={`text-xs ${unreliable ? 'text-warning' : 'text-base-content/50'}`}>
+                <p className={`relative mt-3 border-t border-base-content/10 pt-3 text-xs ${unreliable ? 'text-warning' : 'text-base-content/60'}`}>
                   {unreliable && <TriangleAlert className="mr-1 inline size-3.5" />}
-                  Held {Math.round(coverage * 100)}% of the time over the last {ranges.trackRecord.years} years{unreliable ? ': less reliable here (sudden jumps)' : ''}
+                  The 80% range held {Math.round(coverage * 100)}% of the time over the last {ranges.trackRecord.years} years{unreliable ? ': less reliable here (sudden jumps)' : ''}.
                 </p>
               )}
-              {(outlook.targetPrice < range80[0] || outlook.targetPrice > range80[1]) && (
-                <p className="mt-1 text-xs text-warning"><TriangleAlert className="mr-1 inline size-3.5" />The model&apos;s target is outside this range: a bigger move than recent volatility suggests. Treat it with caution.</p>
+              {ranges.upRate != null && (
+                <p className="relative mt-1 text-xs text-base-content/60">
+                  Up or down? Over the last {ranges.trackRecord?.years || 3} years the price was higher {outlook.horizonDays} days later {Math.round(ranges.upRate * 100)}% of the time. No model here beats that reliably, so we don&apos;t call a direction.
+                </p>
               )}
-            </div>
+            </>
+          ) : (
+            <p className="relative text-sm text-base-content/70">Not enough price history to estimate a reliable range for this market yet.</p>
           )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric label="Direction hit rate" value={`${Math.round((metrics.directionalAccuracy ?? 0) * 100)}%`} hint={dir.hint} tone={dir.tone} />
-        <Metric label="Avg error (MAPE)" value={`${metrics.mape.toFixed(2)}%`} hint={`Typical miss: ${money(metrics.mae)} per day`} />
-        <Metric label="Fit (R²)" value={metrics.r2.toFixed(3)} hint="How closely it tracked price levels" />
-        <Metric label="RMSE" value={money(metrics.rmse)} hint={`Over ${metrics.testDays} test days`} />
+        <Metric label="Range track record" value={coverage != null ? `${Math.round(coverage * 100)}%` : '—'} hint="How often the 80% range held in past years (aim: about 80%)" tone={unreliable ? 'text-warning' : ''} />
+        <Metric label="Typical daily move" value={ranges?.dailyVolatilityPct != null ? `±${ranges.dailyVolatilityPct.toFixed(2)}%` : '—'} hint="Current daily volatility" />
+        <Metric label={`Higher after ${outlook.horizonDays} days`} value={ranges?.upRate != null ? `${Math.round(ranges.upRate * 100)}%` : '—'} hint="Share of past periods, last 3 years" />
+        <Metric
+          label="Experimental model"
+          value={hasNaive ? (metrics.beatsNaive ? 'Beats "no change"' : 'Below "no change"') : '—'}
+          hint={hasNaive ? `Average error ${metrics.mape.toFixed(2)}% vs ${metrics.naiveMape.toFixed(2)}% for simply repeating yesterday's price` : 'Not measured for this saved forecast'}
+          tone={hasNaive && !metrics.beatsNaive ? 'text-warning' : ''}
+        />
       </div>
 
       <div className="glass-card p-4 sm:p-6">
@@ -148,6 +144,12 @@ export default function MarketResult({ result }) {
               </button>
             ))}
           </div>
+          {tab === 'forecast' && (
+            <label className="label cursor-pointer gap-2 text-xs">
+              <input type="checkbox" className="toggle toggle-xs" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} />
+              Show experimental model path
+            </label>
+          )}
           {tab !== 'forecast' && (
             <div className="join">
               {RANGES.map((r) => (
@@ -197,7 +199,7 @@ export default function MarketResult({ result }) {
                 {ranges && <Area type="monotone" dataKey="band80" name="80% range" stroke="none" fill={C.secondary} fillOpacity={0.12} isAnimationActive={false} />}
                 {ranges && <Area type="monotone" dataKey="band50" name="50% range" stroke="none" fill={C.secondary} fillOpacity={0.22} isAnimationActive={false} />}
                 <Line type="monotone" dataKey="close" name="Close" stroke={C.primary} strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
-                <Line type="monotone" dataKey="forecast" name="LSTM path" stroke={C.secondary} strokeWidth={2.5} strokeDasharray="6 4" dot={{ r: 3 }} isAnimationActive={false} />
+                {showModel && <Line type="monotone" dataKey="forecast" name="Experimental model path" stroke={C.accent} strokeWidth={1.5} strokeDasharray="6 4" dot={{ r: 2 }} isAnimationActive={false} />}
               </ComposedChart>
             )}
           </ResponsiveContainer>
@@ -206,16 +208,17 @@ export default function MarketResult({ result }) {
         {tab === 'forecast' && (
           <div className="mt-6 overflow-x-auto">
             <table className="table table-sm">
-              <thead><tr><th>Date</th><th className="text-right">80% likely range</th><th className="text-right">LSTM path</th><th className="text-right">vs last close</th></tr></thead>
+              <thead><tr><th>Date</th><th className="text-right">Even odds (50%)</th><th className="text-right">8 in 10 (80%)</th>{showModel && <th className="text-right">Experimental path</th>}</tr></thead>
               <tbody>
                 {result.forecast.map((f, i) => {
-                  const r = ranges?.days?.[i]?.p80;
+                  const r80 = ranges?.days?.[i]?.p80;
+                  const r50 = ranges?.days?.[i]?.p50;
                   return (
                     <tr key={f.date}>
                       <td>{formatDate(f.date)}</td>
-                      <td className="text-right font-mono">{r ? `${money(r[0])} – ${money(r[1])}` : '—'}</td>
-                      <td className="text-right font-mono">{money(f.price)}</td>
-                      <td className="text-right font-mono">{formatPct((f.price / result.lastClose - 1) * 100, 2)}</td>
+                      <td className="text-right font-mono">{r50 ? `${money(r50[0])} – ${money(r50[1])}` : '—'}</td>
+                      <td className="text-right font-mono">{r80 ? `${money(r80[0])} – ${money(r80[1])}` : '—'}</td>
+                      {showModel && <td className="text-right font-mono text-base-content/60">{money(f.price)} ({formatPct((f.price / result.lastClose - 1) * 100, 2)})</td>}
                     </tr>
                   );
                 })}
@@ -225,7 +228,8 @@ export default function MarketResult({ result }) {
         )}
         {tab === 'backtest' && (
           <p className="mt-4 text-xs text-base-content/60">
-            The model only sees data up to each day, then predicts the next close. Lines that hug each other can still miss the direction of daily moves; check the hit rate above.
+            The experimental model only sees data up to each day, then predicts the next close. Lines that hug each other look impressive but mostly reflect that tomorrow&apos;s price is close to today&apos;s.
+            {hasNaive && <> Its average error is {metrics.mape.toFixed(2)}%, against {metrics.naiveMape.toFixed(2)}% for simply repeating yesterday&apos;s price; it called the next day&apos;s direction right {Math.round((metrics.directionalAccuracy ?? 0) * 100)}% of the time.</>}
           </p>
         )}
       </div>
@@ -234,16 +238,15 @@ export default function MarketResult({ result }) {
         <div className="glass-card flex gap-4 p-5">
           <Brain className="size-6 shrink-0 text-primary" />
           <div className="text-sm">
-            <p className="font-semibold">{model.name}</p>
-            <p className="mt-1 font-mono text-xs text-base-content/60">{model.architecture}</p>
-            <p className="mt-2 text-base-content/70">Trained on {model.trainedOn}. {model.notes}</p>
-            {ranges?.method && <p className="mt-2 text-base-content/70"><span className="font-medium text-base-content">{ranges.method.name}:</span> {ranges.method.description}</p>}
+            {ranges?.method && <p className="text-base-content/70"><span className="font-semibold text-base-content">{ranges.method.name}:</span> {ranges.method.description}</p>}
+            <p className="mt-3 flex items-center gap-1.5 font-semibold"><FlaskConical className="size-4 text-base-content/60" />Experimental: {model.name}</p>
+            <p className="mt-1 text-base-content/70">Trained on {model.trainedOn}. Shown for transparency only: in testing it was not more accurate than assuming no change, so it doesn&apos;t drive any number above.</p>
           </div>
         </div>
         <div className="glass-card flex gap-4 p-5">
           <Info className="size-6 shrink-0 text-warning" />
           <p className="text-sm text-base-content/70">
-            Forecasts more than a day or two ahead are built by feeding the model its own predictions, so uncertainty grows with each step. {legal.disclaimer}
+            Ranges describe how far the price may move, not which way. Sudden news can move a market outside them. {legal.disclaimer}
           </p>
         </div>
       </div>

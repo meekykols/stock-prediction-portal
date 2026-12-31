@@ -32,10 +32,11 @@ const cryptoConfigSchema = new mongoose.Schema(
         // Set when staff published it live without it passing research and paper trading.
         unverified: { type: mongoose.Schema.Types.Mixed, default: undefined }, // { reasons, by, at }
       }],
-      // The two daily strategies closest to passing research (Dec 2026), on paper.
+      // The two daily strategies closest to passing research, on paper, with the settings research
+      // chose under the risk limits below (31 Dec 2026).
       default: () => [
-        { id: 'trend_breakout', timeframe: '1d', params: { lookback: 55, atrMult: 2.5 }, mode: 'paper', maxHoldHours: 720 },
-        { id: 'time_momentum', timeframe: '1d', params: { lookback: 30, atrMult: 4 }, mode: 'paper', maxHoldHours: 720 },
+        { id: 'trend_breakout', timeframe: '1d', params: { lookback: 20, atrMult: 1.5 }, mode: 'paper', maxHoldHours: 720 },
+        { id: 'time_momentum', timeframe: '1d', params: { lookback: 30, atrMult: 1.5 }, mode: 'paper', maxHoldHours: 720 },
       ],
     },
     // Staff approve each live strategy signal before customers get it. On approval the levels are
@@ -53,6 +54,11 @@ const cryptoConfigSchema = new mongoose.Schema(
       instrumentsSeeded: { type: Boolean, default: false },
       // 30m and 1h strategies are allowed only with this on (they lost money in research so far).
       fastTimeframes: { type: Boolean, default: false },
+      // Risk limits for automatic signals; research applies the same ones (research/run.js).
+      maxStopPct: { type: Number, default: 15, min: 1, max: 50 }, // never post a stop further than this from entry
+      maxOpenPerStrategy: { type: Number, default: 4, min: 1, max: 50 },
+      maxSameSidePerStrategy: { type: Number, default: 2, min: 1, max: 50 }, // coins move with BTC: one direction is one bet
+      maxOpenTotal: { type: Number, default: 6, min: 1, max: 100 }, // across all automatic strategies
     },
     coins: {
       top: { enabled: { type: Boolean, default: true }, n: { type: Number, default: 10, min: 1, max: 100 }, exchange: { type: String, default: 'binance' } },

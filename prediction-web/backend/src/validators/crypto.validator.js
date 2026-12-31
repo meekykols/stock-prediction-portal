@@ -61,6 +61,10 @@ export const strategiesRules = [
   body('strategies.*.mode').optional().isIn(['off', 'paper', 'live']).withMessage('Mode is off, paper or live'),
   body('minPaperTrades').optional().isInt({ min: 1, max: 1000 }).toInt(),
   body('fastTimeframes').optional().isBoolean().toBoolean(),
+  body('limits.maxStopPct').optional().isFloat({ min: 1, max: 50 }).toFloat(),
+  body('limits.maxOpenPerStrategy').optional().isInt({ min: 1, max: 50 }).toInt(),
+  body('limits.maxSameSidePerStrategy').optional().isInt({ min: 1, max: 50 }).toInt(),
+  body('limits.maxOpenTotal').optional().isInt({ min: 1, max: 100 }).toInt(),
   body('strategies.*.acknowledgeUnverified').optional().isBoolean().toBoolean(),
 ];
 export const feedRules = [query('view').optional().isIn(['live', 'closed']), query('kind').optional().isIn(['manual', 'swing', 'day'])];

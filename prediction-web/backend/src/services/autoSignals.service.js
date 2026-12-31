@@ -3,6 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { runJob } from '../utils/jobRunner.js';
 import { initialState, rewardRisk, targetPrices, validateLevels } from '../utils/signalMath.js';
 import { STRATEGIES } from '../research/strategies.js';
+import { RISK_DEFAULTS } from '../research/run.js';
 import { exchange, roundToTick } from './exchanges/index.js';
 import { notifySignalSafely, styleOf } from './cryptoSignals.service.js';
 import { RESEARCH_COINS } from '../constants/crypto.js';
@@ -78,6 +79,39 @@ export function levelsFor(sig, price, tps, tickSize) {
   return targets.length && !validateLevels(levels) ? levels : null;
 }
 
+/** The risk limits in force (Admin → Automatic strategies), research defaults otherwise. */
+export function riskLimits(config) {
+  const r = config?.autoRules || {};
+  return {
+    maxStopPct: (r.maxStopPct ?? RISK_DEFAULTS.maxStopPct * 100) / 100,
+    maxOpen: r.maxOpenPerStrategy ?? RISK_DEFAULTS.maxOpen,
+    maxSameSide: r.maxSameSidePerStrategy ?? RISK_DEFAULTS.maxSameSide,
+    maxOpenTotal: r.maxOpenTotal ?? 6,
+  };
+}
+
+/**
+ * Which of one strategy's new signals may be posted, given what's already open. Strongest first;
+ * a stop further than maxStopPct is never posted; then at most maxOpen open for the strategy,
+ * maxSameSide in one direction, and maxOpenTotal across all automatic strategies. Pure.
+ */
+export function applyLimits(candidates, open, limits) {
+  const accepted = [];
+  const skipped = [];
+  const n = { ...open };
+  for (const c of [...candidates].sort((a, b) => b.score - a.score)) {
+    let reason = null;
+    if (c.stopPct > limits.maxStopPct) reason = `stop ${(c.stopPct * 100).toFixed(1)}% away (limit ${Math.round(limits.maxStopPct * 100)}%)`;
+    else if (n.total >= limits.maxOpen) reason = `${limits.maxOpen} already open for this strategy`;
+    else if (n[c.side] >= limits.maxSameSide) reason = `${limits.maxSameSide} ${c.side}s already open for this strategy`;
+    else if (n.overall >= limits.maxOpenTotal) reason = `${limits.maxOpenTotal} automatic signals already open`;
+    if (reason) { skipped.push({ symbol: c.symbol, side: c.side, reason }); continue; }
+    accepted.push(c);
+    n.total += 1; n[c.side] += 1; n.overall += 1;
+  }
+  return { accepted, skipped };
+}
+
 /** Paper record → may this strategy go live? Pure. */
 export function paperVerdict(record, minTrades) {
   if (!record || record.n < minTrades) return { ok: false, reason: `${record?.n ?? 0} closed paper signals with these settings (need ${minTrades})` };
@@ -135,6 +169,12 @@ export async function strategiesOverview() {
   return {
     minPaperTrades: min,
     fastTimeframes: Boolean(config.autoRules?.fastTimeframes),
+    limits: {
+      maxStopPct: config.autoRules?.maxStopPct ?? 15,
+      maxOpenPerStrategy: config.autoRules?.maxOpenPerStrategy ?? 4,
+      maxSameSidePerStrategy: config.autoRules?.maxSameSidePerStrategy ?? 2,
+      maxOpenTotal: config.autoRules?.maxOpenTotal ?? 6,
+    },
     researchReportAt: report?.createdAt ?? null,
     coins, // from Admin → Instruments
     researchCoins: RESEARCH_COINS,
@@ -165,7 +205,7 @@ export async function strategiesOverview() {
  * Saves the strategy list. Going live (or lowering the paper bar) is for a superadmin only, and
  * going live needs a qualifying paper record with the same settings.
  */
-export async function saveStrategies({ strategies, minPaperTrades, fastTimeframes }, user) {
+export async function saveStrategies({ strategies, minPaperTrades, fastTimeframes, limits }, user) {
   const config = await CryptoConfig.getSingleton();
   const superadmin = user.role === 'superadmin';
   const allowFast = fastTimeframes === undefined ? Boolean(config.autoRules?.fastTimeframes) : Boolean(fastTimeframes);
@@ -195,6 +235,14 @@ export async function saveStrategies({ strategies, minPaperTrades, fastTimeframe
       throw new ApiError(422, `${STRATEGIES[s.id].name} (${s.timeframe}) hasn't passed the tests: ${v.reasons.join('; ')}. Confirm to publish it anyway.`, { reasons: v.reasons, strategy: key(s) }, 'unverified_needs_ack');
     }
     s.unverified = { reasons: v.reasons, by: user._id, at: new Date() };
+  }
+  if (limits) {
+    for (const k of ['maxStopPct', 'maxOpenPerStrategy', 'maxSameSidePerStrategy', 'maxOpenTotal']) {
+      if (limits[k] !== undefined) config.set(`autoRules.${k}`, Number(limits[k]));
+    }
+    if (config.autoRules.maxSameSidePerStrategy > config.autoRules.maxOpenPerStrategy) {
+      throw ApiError.badRequest('"Same direction" can\'t be more than "open per strategy"');
+    }
   }
   config.strategies = next;
   config.set('autoRules.minPaperTrades', min);
@@ -257,6 +305,13 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
     let paper = 0;
     let awaiting = 0;
     const blocked = [];
+    const limited = [];
+    const limits = riskLimits(config);
+    const OPEN = ['review', 'pending', 'active'];
+    const overallOpen = {
+      staff: await CryptoSignal.countDocuments({ source: 'auto', visibility: 'staff', status: { $in: OPEN } }),
+      public: await CryptoSignal.countDocuments({ source: 'auto', visibility: { $ne: 'staff' }, status: { $in: OPEN } }),
+    };
     for (const s of due) {
       const strat = STRATEGIES[s.id];
       const params = s.params || {};
@@ -267,6 +322,9 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
       // Public signals wait for staff when approval is required (paper signals never need it).
       const review = visibility === 'public' && (config.approval?.required ?? true);
       const data = await candlesFor(s.timeframe);
+
+      // 1. Every coin's signal on the candle that just closed (deduplicated, news-checked).
+      const candidates = [];
       for (const [symbol, candles] of Object.entries(data)) {
         try {
           const sig = evaluate(strat, params, candles, { universe: data, symbol, barMs });
@@ -274,14 +332,34 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
           const barT = candles.at(-1).t;
           const base = { source: 'auto', strategy: s.id, timeframe: s.timeframe, symbol };
           // One open position per strategy and coin (as in the backtest), one signal per candle.
-          if (await CryptoSignal.exists({ ...base, $or: [{ status: { $in: ['review', 'pending', 'active'] } }, { barT }] })) continue;
-
+          if (await CryptoSignal.exists({ ...base, $or: [{ status: { $in: OPEN } }, { barT }] })) continue;
           // News over technicals: clear opposing news blocks the signal.
           const news = await newsCheck(symbol, sig.side);
           if (news?.blocked) {
             blocked.push(`${symbol.replace('USDT', '')} ${sig.side} (${s.id}): ${news.headlines[0]?.title}`);
             continue;
           }
+          candidates.push({ symbol, side: sig.side, score: sig.score ?? 0, stopPct: sig.slDist / candles.at(-1).c, sig, barT, base, news });
+        } catch (err) {
+          run.failed += 1;
+          run.errors.push(`${s.id} ${symbol}: ${err.message}`);
+        }
+      }
+
+      // 2. Risk limits, exactly as the research applied them: strongest signals first.
+      const mine = await CryptoSignal.find({ source: 'auto', strategy: s.id, timeframe: s.timeframe, status: { $in: OPEN }, ...(visibility === 'staff' ? { visibility: 'staff' } : { visibility: { $ne: 'staff' } }) }).select('side');
+      const { accepted, skipped } = applyLimits(candidates, {
+        total: mine.length,
+        long: mine.filter((x) => x.side === 'long').length,
+        short: mine.filter((x) => x.side === 'short').length,
+        overall: overallOpen[visibility],
+      }, limits);
+      for (const k of skipped) limited.push(`${k.symbol.replace('USDT', '')} ${k.side} (${s.id}): ${k.reason}`);
+
+      // 3. Post what's left.
+      for (const c of accepted) {
+        const { symbol, sig, barT, base, news } = c;
+        try {
           const price = await ex.price(symbol);
           const info = listed.get(symbol);
           const levels = levelsFor(sig, price, strat.tps, info.tickSize);
@@ -306,6 +384,7 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
                 events: [{ type: 'posted', at: new Date(at), price: levels.entry }, { type: 'filled', at: new Date(at), price: levels.entry }],
               }),
           });
+          overallOpen[visibility] += 1;
           run.created += 1;
           if (visibility === 'staff') paper += 1;
           if (review) { awaiting += 1; cryptoSignalWaiting(signal).catch(() => {}); }
@@ -316,6 +395,6 @@ export function runAutoSignals({ force = false, now = Date.now(), ...opts } = {}
         }
       }
     }
-    return { note: `${run.created} signal(s) from ${due.length} strateg${due.length === 1 ? 'y' : 'ies'} on ${coins.length} coins${paper ? ` (${paper} paper)` : ''}${awaiting ? `; ${awaiting} awaiting approval` : ''}${blocked.length ? `; ${blocked.length} blocked by news: ${blocked.join(' | ')}` : ''}` };
+    return { note: `${run.created} signal(s) from ${due.length} strateg${due.length === 1 ? 'y' : 'ies'} on ${coins.length} coins${paper ? ` (${paper} paper)` : ''}${awaiting ? `; ${awaiting} awaiting approval` : ''}${blocked.length ? `; ${blocked.length} blocked by news: ${blocked.join(' | ')}` : ''}${limited.length ? `; ${limited.length} held back by risk limits: ${limited.join(' | ')}` : ''}` };
   });
 }

@@ -12,6 +12,8 @@ import { atr } from './indicators.js';
  *
  * A signal may set its own `maxHoldMs` (e.g. hold until the next rebalance). A strategy with
  * `reenterOnExitBar` may signal again on the bar its last trade closed, for back-to-back holdings.
+ * `opts.maxStopPct` skips signals whose stop is further than that fraction of the price (the live
+ * generator applies the same rule), and capPortfolio() limits how many trades are open at once.
  */
 
 export const COSTS = { feePct: 0.0005, slippagePct: 0.0002 }; // per side
@@ -57,7 +59,7 @@ function runTrade(candles, e, { side, slDist }, tps, opts) {
   const exitT = new Date(s.closedAt).getTime();
   const exitIndex = e + window.findIndex((k) => k.t + opts.barMs >= exitT);
   const r = s.resultR + (opts.funding ? fundingR(opts.funding, side, candles[e].t, exitT, entry, slDist) : 0);
-  return { trade: { t: candles[e].t, side, R: Math.round(r * 1000) / 1000, outcome: s.outcome, bars: exitIndex - e + 1 }, exitIndex };
+  return { trade: { t: candles[e].t, exitT, side, R: Math.round(r * 1000) / 1000, outcome: s.outcome, bars: exitIndex - e + 1 }, exitIndex };
 }
 
 /** All trades of a strategy on one coin, entries limited to [from, to). */
@@ -70,10 +72,11 @@ export function simulate(candles, strategy, params, opts) {
     if (candles[e].t < opts.from || candles[e].t >= opts.to) continue;
     const sig = strategy.signal(i, ctx, params);
     if (!sig || !(sig.slDist > 0)) continue;
+    if (opts.maxStopPct && sig.slDist / candles[i].c > opts.maxStopPct) continue; // stop too far for customers
     const res = runTrade(candles, e, sig, strategy.tps, { ...opts, feePct, maxHoldMs: sig.maxHoldMs ?? opts.maxHoldMs });
     if (!res) break;
     if (!res.trade) continue;
-    trades.push(res.trade);
+    trades.push({ ...res.trade, score: sig.score ?? 0 });
     i = strategy.reenterOnExitBar ? res.exitIndex - 1 : res.exitIndex; // one position at a time
   }
   return trades;
@@ -96,6 +99,7 @@ export function randomRun(candles, count, atrMult, tps, opts, rng) {
   let busyUntil = -1;
   for (const e of picks) {
     if (e <= busyUntil) continue;
+    if (opts.maxStopPct && (atrMult * a[e - 1]) / candles[e - 1].c > opts.maxStopPct) continue;
     const res = runTrade(candles, e, { side: rng() < (opts.longShare ?? 0.5) ? 'long' : 'short', slDist: atrMult * a[e - 1] }, tps, { ...opts, feePct });
     if (!res) break;
     if (!res.trade) continue;
@@ -103,6 +107,29 @@ export function randomRun(candles, count, atrMult, tps, opts, rng) {
     busyUntil = res.exitIndex;
   }
   return trades;
+}
+
+/**
+ * Portfolio limits, as the live generator applies them: at most `maxOpen` trades open at once and
+ * at most `maxSameSide` in one direction (coins that all move with Bitcoin are one bet, not ten).
+ * Trades are taken in time order; signals on the same bar compete by `score` (strongest first).
+ * Each coin's trades come from its own simulation, so a skipped trade doesn't free the coin for an
+ * earlier re-entry: a close, slightly conservative approximation. Pure.
+ */
+export function capPortfolio(tradesByCoin, { maxOpen = Infinity, maxSameSide = Infinity } = {}) {
+  const all = Object.entries(tradesByCoin)
+    .flatMap(([coin, trades]) => trades.map((t) => ({ ...t, coin })))
+    .sort((a, b) => a.t - b.t || (b.score ?? 0) - (a.score ?? 0));
+  const open = [];
+  const kept = Object.fromEntries(Object.keys(tradesByCoin).map((c) => [c, []]));
+  for (const t of all) {
+    for (let k = open.length - 1; k >= 0; k -= 1) if (open[k].exitT <= t.t) open.splice(k, 1);
+    if (open.length >= maxOpen || open.filter((o) => o.side === t.side).length >= maxSameSide) continue;
+    open.push(t);
+    const { coin, ...trade } = t;
+    kept[coin].push(trade);
+  }
+  return kept;
 }
 
 /** Deterministic PRNG so reports are reproducible. */

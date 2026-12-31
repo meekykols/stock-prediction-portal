@@ -20,8 +20,9 @@ function marketSignal(r, runDate) {
     key: r.symbol,
     runDate,
     title: r.displayName,
-    subtitle: `${CLASS_LABEL[r.assetClass]} · ${r.outlook.horizonDays}-day outlook`,
-    strength: Math.abs(r.outlook.changePct),
+    subtitle: `${CLASS_LABEL[r.assetClass]} · ${r.outlook.horizonDays}-day range`,
+    // Ordered by how much the market is moving (the range is the forecast; the direction isn't).
+    strength: r.ranges?.dailyVolatilityPct ?? 0,
     summary: {
       assetClass: r.assetClass,
       symbol: r.symbol,
@@ -37,7 +38,10 @@ function marketSignal(r, runDate) {
       r2: r.metrics.r2,
       upDaysRate: r.metrics.upDaysRate,
       range80: r.ranges?.final?.p80,
+      range50: r.ranges?.final?.p50,
       rangeCoverage: r.ranges?.trackRecord?.coverage,
+      dailyVolatilityPct: r.ranges?.dailyVolatilityPct,
+      upRate: r.ranges?.upRate,
     },
     result: r,
   };
@@ -152,7 +156,7 @@ export const isRunning = jobIsRunning;
 
 // ---------------------------------------------------------------- feed
 
-const LOCKED_FIELDS = ['pick', 'probabilities', 'expectedGoals', 'over25', 'targetPrice', 'changePct', 'direction', 'confidence'];
+const LOCKED_FIELDS = ['range80', 'range50', 'rangeCoverage', 'dailyVolatilityPct', 'upRate', 'pick', 'probabilities', 'expectedGoals', 'over25', 'targetPrice', 'changePct', 'direction', 'confidence'];
 
 function lock(signal) {
   const json = signal.toJSON();

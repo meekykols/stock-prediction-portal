@@ -5,18 +5,29 @@ import { assetLabel, formatDateTime, formatPct, formatPrice, formatProb } from '
 function MarketRow({ p }) {
   const s = p.summary;
   const up = s.direction === 'up';
+  const money = (v) => formatPrice(v, s.currency, s.lastClose);
   return (
     <>
       <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><CandlestickChart className="size-5" /></div>
       <div className="min-w-0 flex-1">
         <p className="font-mono font-semibold">{s.displayName || s.ticker}</p>
-        <p className="text-xs text-base-content/50">{assetLabel(s.assetClass)} · {s.horizonDays}-day outlook · {formatDateTime(p.createdAt)}</p>
+        <p className="text-xs text-base-content/50">{assetLabel(s.assetClass)} · {s.horizonDays}-day range · {formatDateTime(p.createdAt)}</p>
       </div>
       <div className="text-right">
-        <p className="font-mono text-sm">{formatPrice(s.targetPrice, s.currency, s.lastClose)}</p>
-        <p className={`flex items-center justify-end gap-0.5 text-xs font-medium ${up ? 'text-success' : 'text-error'}`}>
-          {up ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}{formatPct(s.changePct)}
-        </p>
+        {s.range80 ? (
+          <>
+            <p className="font-mono text-sm">{money(s.range80[0])} – {money(s.range80[1])}</p>
+            <p className="text-xs text-base-content/50">80% likely range</p>
+          </>
+        ) : (
+          // Forecasts saved before ranges led: the old model target, kept as it was.
+          <>
+            <p className="font-mono text-sm">{money(s.targetPrice)}</p>
+            <p className={`flex items-center justify-end gap-0.5 text-xs font-medium ${up ? 'text-success' : 'text-error'}`}>
+              {up ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}{formatPct(s.changePct)} (old model target)
+            </p>
+          </>
+        )}
       </div>
     </>
   );

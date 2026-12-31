@@ -103,10 +103,11 @@ def run_prediction(close: pd.Series, horizon: int, model=market_model, calendar:
     split = int(len(close) * TRAIN_RATIO)
     training, testing = close.iloc[:split], close.iloc[split:]
 
-    # Same preparation as the notebook: last 100 training days + test period, scaled together.
+    # The scaler is fitted on the training period only. (The original notebook fitted it on the test
+    # period too, which leaks the future price range into the backtest and flatters the metrics.)
     final = pd.concat([training.tail(WINDOW), testing])
-    scaler = MinMaxScaler(feature_range=(0, 1))
-    scaled = scaler.fit_transform(final.to_numpy().reshape(-1, 1)).reshape(-1)
+    scaler = MinMaxScaler(feature_range=(0, 1)).fit(training.to_numpy().reshape(-1, 1))
+    scaled = scaler.transform(final.to_numpy().reshape(-1, 1)).reshape(-1)
 
     windows = np.lib.stride_tricks.sliding_window_view(scaled[:-1], WINDOW)
     x_test = windows.reshape(-1, WINDOW, 1)
@@ -114,6 +115,9 @@ def run_prediction(close: pd.Series, horizon: int, model=market_model, calendar:
     predicted = scaler.inverse_transform(predicted_scaled.reshape(-1, 1)).reshape(-1)
     actual = testing.to_numpy()
 
+    # The baseline any price model has to beat: tomorrow's close = today's close.
+    naive = np.concatenate([[float(training.iloc[-1])], actual[:-1]])
+    naive_mape = float(np.mean(np.abs((actual - naive) / actual)) * 100)
     mse = mean_squared_error(actual, predicted)
     metrics = {
         "mse": float(f"{mse:.6g}"),
@@ -125,16 +129,23 @@ def run_prediction(close: pd.Series, horizon: int, model=market_model, calendar:
         # Baseline for the line above: share of test days the price simply rose.
         "upDaysRate": up_day_rate(actual),
         "testDays": int(len(actual)),
+        "naiveMape": round(naive_mape, 3),
+        "naiveMae": float(f"{mean_absolute_error(actual, naive):.6g}"),
     }
+    # Unrounded, and a tie is not a win (a model repeating the last price IS the baseline).
+    model_mape = float(np.mean(np.abs((actual - predicted) / actual)) * 100)
+    metrics["beatsNaive"] = bool(model_mape < naive_mape - 1e-6)
 
-    # Recursive multi-day forecast: each predicted day feeds the next window.
-    window = list(scaled[-WINDOW:])
+    # Recursive multi-day forecast from today, scaled on all history known today (no look-ahead:
+    # it's the past). Each predicted day feeds the next window.
+    future_scaler = MinMaxScaler(feature_range=(0, 1)).fit(close.to_numpy().reshape(-1, 1))
+    window = list(future_scaler.transform(close.tail(WINDOW).to_numpy().reshape(-1, 1)).reshape(-1))
     future_scaled = []
     for _ in range(horizon):
         nxt = float(model.predict(np.asarray(window[-WINDOW:]).reshape(1, WINDOW, 1))[0])
         future_scaled.append(nxt)
         window.append(nxt)
-    future = scaler.inverse_transform(np.asarray(future_scaled).reshape(-1, 1)).reshape(-1)
+    future = future_scaler.inverse_transform(np.asarray(future_scaled).reshape(-1, 1)).reshape(-1)
     start = close.index[-1] + pd.Timedelta(days=1)
     # Crypto trades every day; everything else on weekdays.
     future_dates = pd.date_range(start, periods=horizon) if calendar == "daily" else pd.bdate_range(start, periods=horizon)
@@ -154,6 +165,9 @@ def run_prediction(close: pd.Series, horizon: int, model=market_model, calendar:
             "targetPrice": round(final_forecast, nd),
             "changePct": round((final_forecast / last_close - 1) * 100, 3),
             "direction": "up" if final_forecast > last_close else "down" if final_forecast < last_close else "flat",
+            # Walk-forward tests across 23 instruments found no direction edge over the base rate:
+            # shown as an experimental path, never as the headline.
+            "experimental": True,
         },
         "history": {
             "dates": _dates(close.index),
