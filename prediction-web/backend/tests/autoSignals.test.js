@@ -72,3 +72,22 @@ test('verification: research with the same settings and a qualifying paper recor
   assert.equal(v.ok, false); assert.equal(v.reasons.length, 2);
   assert.equal(verification(paperVerdict({ n: 40, avgR: 0.2 }, 30), researchVerdict(report(true), s)).ok, true);
 });
+
+test('risk limits: strongest first, stop too far, per-strategy, per-direction and overall caps', async () => {
+  const { applyLimits } = await import('../src/services/autoSignals.service.js');
+  const L = { maxStopPct: 0.15, maxOpen: 4, maxSameSide: 2, maxOpenTotal: 6 };
+  const c = (symbol, side, score, stopPct = 0.08) => ({ symbol, side, score, stopPct });
+  // Nine shorts at once (the 30 Dec case): only the two strongest get through.
+  const shorts = ['ADA', 'AVAX', 'BNB', 'BTC', 'DOGE', 'LINK', 'LTC', 'SOL', 'XRP'].map((s, i) => c(s, 'short', i));
+  const r = applyLimits(shorts, { total: 0, long: 0, short: 0, overall: 0 }, L);
+  assert.deepEqual(r.accepted.map((x) => x.symbol), ['XRP', 'SOL']);
+  assert.equal(r.skipped.length, 7);
+  assert.match(r.skipped[0].reason, /2 shorts already open/);
+  // A wide stop is never posted, whatever its strength.
+  assert.match(applyLimits([c('BTC', 'long', 99, 0.22)], { total: 0, long: 0, short: 0, overall: 0 }, L).skipped[0].reason, /stop 22.0% away/);
+  // Already 3 open for the strategy: one more, then the strategy cap.
+  const mixed = applyLimits([c('A', 'long', 3), c('B', 'short', 2)], { total: 3, long: 1, short: 2, overall: 3 }, L);
+  assert.deepEqual([mixed.accepted.map((x) => x.symbol), mixed.skipped.map((x) => x.reason)], [['A'], ['4 already open for this strategy']]);
+  // Overall ceiling across strategies.
+  assert.match(applyLimits([c('A', 'long', 1)], { total: 0, long: 0, short: 0, overall: 6 }, L).skipped[0].reason, /6 automatic signals already open/);
+});

@@ -352,12 +352,14 @@ function Strategies({ onRun }) {
   const [rows, setRows] = useState([]);
   const [min, setMin] = useState(30);
   const [fast, setFast] = useState(false);
+  const [limits, setLimits] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => cryptoApi.strategies().then((d) => {
     setData(d);
     setRows(d.strategies.map(({ id, timeframe, params, mode, maxHoldHours }) => ({ id, timeframe, params, mode, maxHoldHours })));
     setMin(d.minPaperTrades);
     setFast(d.fastTimeframes);
+    setLimits(d.limits);
   }).catch((e) => toast.error(errorMessage(e))), []);
   useEffect(() => { load(); }, [load]);
   if (!data) return <div className="skeleton h-32 rounded-box" />;
@@ -369,7 +371,7 @@ function Strategies({ onRun }) {
   const save = async (list = rows) => {
     setBusy(true);
     try {
-      const res = await cryptoApi.saveStrategies({ strategies: list, fastTimeframes: fast, ...(superadmin && { minPaperTrades: min }) });
+      const res = await cryptoApi.saveStrategies({ strategies: list, fastTimeframes: fast, limits, ...(superadmin && { minPaperTrades: min }) });
       toast.success(res.message); await load();
     } catch (e) {
       const d = e?.response?.data;
@@ -450,6 +452,26 @@ function Strategies({ onRun }) {
         </label>
         {fast && <p className="text-xs text-warning">Every strategy on timeframes under 4 hours lost money after fees in research so far. Use these for paper trading first. Save to apply.</p>}
       </div>
+      {limits && (
+        <div className="glass-card space-y-2 p-4">
+          <p className="text-sm font-medium">Risk limits <span className="font-normal text-base-content/50">(paper and live; research tests strategies with the same limits)</span></p>
+          <div className="grid gap-3 sm:grid-cols-4">
+            {[
+              ['maxStopPct', 'Largest stop from entry', '%', 'Signals with a wider stop are never posted.'],
+              ['maxOpenPerStrategy', 'Open at once, per strategy', '', 'Strongest signals first.'],
+              ['maxSameSidePerStrategy', 'Same direction, per strategy', '', 'Coins move with Bitcoin: five shorts are one bet.'],
+              ['maxOpenTotal', 'Open at once, all strategies', '', 'Counted separately for paper and live.'],
+            ].map(([k, label, unit, hint]) => (
+              <label key={k} className="form-control text-xs">
+                <span className="mb-1 font-medium">{label}</span>
+                <span className="flex items-center gap-1"><input type="number" min={1} className="input input-sm w-20" value={limits[k]} onChange={(e) => setLimits({ ...limits, [k]: Number(e.target.value) })} />{unit}</span>
+                <span className="mt-1 text-base-content/50">{hint}</span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-base-content/50">Signals held back by these limits are listed in the last run&apos;s note. Changing them changes what the research tested; re-run it with the same values (<code>npm run research -- --max-stop {limits.maxStopPct / 100} --max-open {limits.maxOpenPerStrategy} --max-same-side {limits.maxSameSidePerStrategy}</code>).</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-ghost btn-sm border-base-content/10" onClick={add}><Plus className="size-4" />Add strategy</button>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => save()} disabled={busy}><Save className="size-4" />Save strategies</button>

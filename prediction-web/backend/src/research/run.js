@@ -1,6 +1,6 @@
 import { candles15m, funding, resample, BAR_MS } from './data.js';
 import { atr } from './indicators.js';
-import { COSTS, GATES, HOLDOUT_GATES, metrics, mulberry32, prepareFunding, randomRun, requiredPercentile, simulate, verdict } from './backtest.js';
+import { COSTS, GATES, HOLDOUT_GATES, capPortfolio, metrics, mulberry32, prepareFunding, randomRun, requiredPercentile, simulate, verdict } from './backtest.js';
 import { STRATEGIES, TIMEFRAME_STYLE } from './strategies.js';
 
 import { RESEARCH_COINS } from '../constants/crypto.js';
@@ -12,6 +12,8 @@ const MAX_HOLD_MS = { '15m': 24 * HOUR, '30m': 24 * HOUR, '1h': 168 * HOUR, '4h'
 // The last research runs (phases 2-3) looked at data up to 23 Nov 2026. Everything after it is unseen
 // by any decision so far, so it is the holdout: only strategies that pass everything else are scored on it.
 export const DEFAULT_HOLDOUT = '2026-11-24';
+// Defaults for the live risk limits (CryptoConfig.autoRules uses the same values).
+export const RISK_DEFAULTS = { maxStopPct: 0.15, maxOpen: 4, maxSameSide: 2 };
 
 /**
  * Walk-forward research: settings are chosen on [from, split) and judged on [split, holdout).
@@ -22,6 +24,8 @@ export async function runResearch({
   coins = DEFAULT_COINS, from = '2020-01-01', split = '2024-01-01', holdout = DEFAULT_HOLDOUT, timeframes = ['1d', '4h', '1h', '15m'],
   strategies = Object.keys(STRATEGIES), randomRuns = 500, log = console.log,
   fixedParams = null, // e.g. { threshold: 0.0005, atrMult: 1.5 }: no selection, judge these settings only
+  // The live generator's risk limits, applied here too so research judges what customers would get.
+  maxStopPct = RISK_DEFAULTS.maxStopPct, maxOpen = RISK_DEFAULTS.maxOpen, maxSameSide = RISK_DEFAULTS.maxSameSide,
 } = {}) {
   const t0 = Date.now();
   const fromT = Date.parse(`${from}T00:00:00Z`);
@@ -47,14 +51,15 @@ export async function runResearch({
     const style = TIMEFRAME_STYLE[tf];
     const data = Object.fromEntries(coins.map((s) => [s, resample(raw[s], tf)]));
     const atrs = Object.fromEntries(coins.map((s) => [s, atr(data[s], 14)]));
-    const base = { barMs: BAR_MS[tf], maxHoldMs: MAX_HOLD_MS[tf], ...COSTS };
+    const base = { barMs: BAR_MS[tf], maxHoldMs: MAX_HOLD_MS[tf], maxStopPct, ...COSTS };
+    const cap = (byCoin) => capPortfolio(byCoin, { maxOpen, maxSameSide });
     const period = (a, b) => ({ ...base, from: a, to: b });
 
     for (const id of runsFor(tf)) {
       const strat = STRATEGIES[id];
       // `universe` and `symbol` let cross-sectional strategies rank each coin against the others.
       const extra = (s) => ({ fundingRows: fundRows[s], universe: data, symbol: s, barMs: BAR_MS[tf] });
-      const run = (p, a, b) => Object.fromEntries(coins.map((s) => [s, simulate(data[s], strat, p, { ...period(a, b), funding: fund[s], extra: extra(s) })]));
+      const run = (p, a, b) => cap(Object.fromEntries(coins.map((s) => [s, simulate(data[s], strat, p, { ...period(a, b), funding: fund[s], extra: extra(s) })])));
       const grid = (fixedParams ? [fixedParams] : strat.grid).map((p) => {
         const isTrades = Object.values(run(p, fromT, splitT)).flat();
         return { params: p, is: metrics(isTrades) };
@@ -73,14 +78,15 @@ export async function runResearch({
       const rng = mulberry32(42);
       const totals = [];
       for (let k = 0; k < randomRuns; k += 1) {
-        let total = 0;
+        // Random entries per coin, then the same portfolio limits as the strategy.
+        const byCoin = {};
         for (const s of coins) {
           const n = oosByCoin[s].n;
           if (!n) continue;
           const longShare = oosByCoinTrades[s].filter((t) => t.side === 'long').length / n;
-          total += randomRun(data[s], n, chosen.params.atrMult, strat.tps, { ...period(splitT, holdoutT), funding: fund[s], atrCache: atrs[s], longShare, ...(strat.holdMs && { maxHoldMs: strat.holdMs(chosen.params, BAR_MS[tf]) }) }, rng).reduce((a, t) => a + t.R, 0);
+          byCoin[s] = randomRun(data[s], n, chosen.params.atrMult, strat.tps, { ...period(splitT, holdoutT), funding: fund[s], atrCache: atrs[s], longShare, ...(strat.holdMs && { maxHoldMs: strat.holdMs(chosen.params, BAR_MS[tf]) }) }, rng);
         }
-        totals.push(total);
+        totals.push(Object.values(cap(byCoin)).flat().reduce((a, t) => a + t.R, 0));
       }
       totals.sort((a, b) => a - b);
       const randomPercentile = totals.length ? Math.round((totals.filter((x) => x < oos.totalR).length / totals.length) * 1000) / 10 : 0;
@@ -107,6 +113,7 @@ export async function runResearch({
   return {
     settings: {
       coins, from, split, holdout, fixedParams, to: new Date(to).toISOString(), timeframes, costs: COSTS, randomRuns, tests,
+      risk: { maxStopPct, maxOpen, maxSameSide },
       gates: { ...GATES, minRandomPercentile: minPercentile }, holdoutGates: HOLDOUT_GATES,
       maxHoldHours: Object.fromEntries(timeframes.map((tf) => [tf, MAX_HOLD_MS[tf] / HOUR])),
     },

@@ -17,7 +17,7 @@ const { values } = parseArgs({
   options: {
     tf: { type: 'string' }, coins: { type: 'string' }, strategies: { type: 'string' },
     from: { type: 'string' }, split: { type: 'string' }, holdout: { type: 'string' }, out: { type: 'string' }, runs: { type: 'string' }, 'no-save': { type: 'boolean' },
-    params: { type: 'string' }, note: { type: 'string' },
+    params: { type: 'string' }, note: { type: 'string' }, 'max-stop': { type: 'string' }, 'max-open': { type: 'string' }, 'max-same-side': { type: 'string' },
   },
 });
 
@@ -30,6 +30,9 @@ const report = await runResearch({
   ...(values.holdout && { holdout: values.holdout === 'none' ? null : values.holdout }),
   ...(values.runs && { randomRuns: Number(values.runs) }),
   ...(values.params && { fixedParams: JSON.parse(values.params) }),
+  ...(values['max-stop'] && { maxStopPct: Number(values['max-stop']) }),
+  ...(values['max-open'] && { maxOpen: Number(values['max-open']) }),
+  ...(values['max-same-side'] && { maxSameSide: Number(values['max-same-side']) }),
 });
 const passed = report.results.filter((r) => r.verdict.pass).map((r) => `${r.strategy}@${r.timeframe}${r.verdict.provisional ? ' (holdout pending)' : ''}`);
 if (values.out) {
