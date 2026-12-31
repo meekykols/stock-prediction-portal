@@ -8,6 +8,7 @@ import { trackSignals } from '../services/cryptoSignals.service.js';
 import { runAutoSignals } from '../services/autoSignals.service.js';
 import { collectNews } from '../services/news.service.js';
 import { alertError, approvalReminders } from '../services/staffAlerts.service.js';
+import { checkBackups } from '../services/backupMonitor.service.js';
 import { collectMarketData } from '../services/marketData.service.js';
 import { startPolling, stopPolling } from '../services/telegram.service.js';
 import { leadership, oncePerTick } from '../utils/lock.js';
@@ -62,6 +63,9 @@ export function startScheduler() {
     cron.schedule('20 * * * *', safely('tips-settle', () => settleTips()), utc),
     // Every minute: follow open crypto signals through the latest 1-minute candles.
     cron.schedule('* * * * *', safely('crypto-track', () => trackSignals()), utc),
+    // Hourly at :45: alert staff if backups failed, stopped, or aren't reaching the bucket
+    // (production only: needs BACKUP_STATUS_DIR).
+    cron.schedule('45 * * * *', safely('backup-check', () => checkBackups()), utc),
     // Every 15 minutes: remind staff about tips starting soon and crypto signals about to expire
     // that still need approval.
     cron.schedule('*/15 * * * *', safely('approval-reminders', () => approvalReminders()), utc),

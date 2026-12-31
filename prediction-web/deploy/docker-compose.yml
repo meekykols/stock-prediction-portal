@@ -1,0 +1,129 @@
+# Production stack for one server. Run from this folder:
+#   docker compose up -d --build
+# Only Caddy is published (80/443). The database, Redis and the ML service are reachable
+# from the other containers only. See README.md for the full setup.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/caddy/Dockerfile
+      args:
+        SITE_URL: https://${DOMAIN}
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - caddy_data:/data        # HTTPS certificates
+      - caddy_config:/config
+    depends_on: [api]
+    logging: *logging
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      NODE_ENV: production
+      PORT: "5050"
+      MONGO_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGO_APP_DB}?authSource=${MONGO_APP_DB}
+      REDIS_URL: redis://redis:6379/0
+      ML_SERVICE_URL: http://ml:8000
+      APP_URL: https://${DOMAIN}
+      ADMIN_URL: https://${ADMIN_DOMAIN}
+      CLIENT_URLS: https://${DOMAIN},https://${ADMIN_DOMAIN}
+      COOKIE_SAMESITE: lax
+      RUN_SCHEDULER: "true"
+      BACKUP_STATUS_DIR: /backups   # the API alerts staff if backups stop or fail
+    volumes:
+      - research_cache:/app/.cache
+      - backups:/backups:ro
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_started }
+      ml: { condition: service_started }
+    logging: *logging
+
+  ml:
+    build: ../django-backend
+    restart: unless-stopped
+    env_file: ml.env
+    environment:
+      DEBUG: "False"
+      ALLOWED_HOSTS: ml,localhost,127.0.0.1
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+      redis: { condition: service_started }
+    logging: *logging
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_APP_DB: ${MONGO_APP_DB}
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      MONGO_BACKUP_USER: ${MONGO_BACKUP_USER}
+      MONGO_BACKUP_PASSWORD: ${MONGO_BACKUP_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo/init-users.js:/docker-entrypoint-initdb.d/init-users.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Shared cache, rate limits, job locks and the Telegram queue. Nothing here needs to survive a
+    # restart; "noeviction" is what the queue (BullMQ) requires.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    logging: *logging
+
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      BACKUP_MONGO_URI: mongodb://${MONGO_BACKUP_USER}:${MONGO_BACKUP_PASSWORD}@mongo:27017/?authSource=admin
+      MONGO_APP_DB: ${MONGO_APP_DB}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_ON_START: ${BACKUP_ON_START:-true}
+      BACKUP_KEEP_LOCAL_DAYS: ${BACKUP_KEEP_LOCAL_DAYS:-3}
+      BACKUP_KEEP_DAILY_DAYS: ${BACKUP_KEEP_DAILY_DAYS:-14}
+      BACKUP_KEEP_MONTHLY_MONTHS: ${BACKUP_KEEP_MONTHLY_MONTHS:-12}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-prediction-web}
+      # rclone reads its "remote" settings from these (S3-compatible: R2, B2, AWS…)
+      RCLONE_CONFIG_REMOTE_TYPE: s3
+      RCLONE_CONFIG_REMOTE_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_REMOTE_ENDPOINT: ${BACKUP_S3_ENDPOINT}
+      RCLONE_CONFIG_REMOTE_REGION: ${BACKUP_S3_REGION:-auto}
+      RCLONE_CONFIG_REMOTE_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID}
+      RCLONE_CONFIG_REMOTE_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY}
+    volumes:
+      - backups:/backups
+    depends_on:
+      mongo: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  mongo_data:
+  backups:
+  research_cache:
+  caddy_data:
+  caddy_config:

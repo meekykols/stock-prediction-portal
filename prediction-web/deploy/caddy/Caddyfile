@@ -1,0 +1,48 @@
+# Caddy gets and renews HTTPS certificates automatically for both domains.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	# The API (REST, payment webhooks, live updates) is served on each site's own domain, so
+	# cookies stay first-party and no cross-origin setup is needed.
+	@api path /api/* /socket.io/*
+	handle @api {
+		reverse_proxy api:5050
+	}
+	# Built files have hashed names: cache them for a year. Everything else (index.html, served for
+	# every app route) is revalidated, so visitors get a new release straight away.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /assets/* /api/* /socket.io/*
+	header @pages Cache-Control "no-cache"
+}
+
+{$DOMAIN} {
+	import common
+	handle {
+		root * /srv/site
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}
